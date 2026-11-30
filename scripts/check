@@ -1,0 +1,25 @@
+#!/bin/sh
+# Everything a change must pass before it's done: format, lint, then the server and Hue test suites.
+# CI runs this same script.
+# Usage: scripts/check          (about a minute)
+#        scripts/check --fast   (format and lint only)
+set -eu
+cd "$(dirname "$0")/.."
+
+step() { printf '\n==> %s\n' "$1"; }
+
+step "Format (ruff; run 'ruff format .' to fix)"
+ruff format --check .
+
+step "Lint (ruff; 'ruff check --fix .' fixes what it safely can)"
+ruff check .
+
+[ "${1:-}" = "--fast" ] && { printf '\nFormat and lint passed.\n'; exit 0; }
+
+step "Server tests"
+(cd server && uv run --frozen pytest -q)
+
+step "Hue tests"
+(cd hue && uv run --frozen --project ../server pytest -q)
+
+printf '\nAll checks passed.\n'

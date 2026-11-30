@@ -1,0 +1,21 @@
+# Ruff (https://docs.astral.sh/ruff/): `ruff format` for layout, `ruff check` for lint. scripts/check runs both.
+line-length = 120
+target-version = "py311"
+extend-exclude = [".worktrees", "home-app/build"]
+
+[format]
+quote-style = "preserve"  # the code mixes ' and " on purpose (strings that hold the other quote)
+
+[lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = [
+    "E501",  # long strings and comments the formatter can't wrap
+    "E402",  # imports after sys.path setup
+    "E731",  # small lambdas assigned to names
+    "E741",  # short names like l in tight loops
+    "B904",  # raise ToolError inside except without `from`: the cause isn't for the client
+    "B905",  # zip() without strict=
+]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["B011"]

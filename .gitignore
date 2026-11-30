@@ -5,3 +5,4 @@ __pycache__/
 .mypy_cache/
 jobs/books-collections/.build/
 skills/synced/
+.ruff_cache/

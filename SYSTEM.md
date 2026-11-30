@@ -47,5 +47,6 @@ other agents ───────────┘   (HTTPS, GitHub      (FastMCP
 
 - Dependencies: pinned in `server/pyproject.toml` (exact versions) and `server/uv.lock`, for everything in `server/` and `hue/`. Run scripts from `server/` with `uv run <script>.py` (launchd uses `uv run --frozen`); from `hue/` add `--project ../server`. To change one, edit `pyproject.toml` and run `uv lock`.
 - Tests: `cd server && uv run pytest -q`; `cd hue && uv run --project ../server pytest -q`.
+- `scripts/check` runs ruff format and lint (`ruff.toml`), then both test suites; CI runs it on every push. `--fast` stops after lint.
 - Deploy: commit and push, then on the server Mac `git pull` and `launchctl kickstart -k gui/$(id -u)/com.nicholai.life-mcp`. Over SSH the server Mac's Reminders, Music and code signing aren't reachable; run checks there as a one-shot launchd job.
 - Keep this file current when the code changes. It's public: nothing personal goes in it.
