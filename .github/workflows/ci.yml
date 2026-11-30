@@ -12,7 +12,9 @@ concurrency:
 jobs:
   check:
     name: scripts/check
-    runs-on: ubuntu-latest
+    # macOS: some tests use zsh, sdef (Music's scripting dictionary) and swiftc (the people snapshot).
+    # The repo is public, so its macOS minutes are free.
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
