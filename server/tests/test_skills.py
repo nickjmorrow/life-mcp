@@ -27,8 +27,12 @@ def write(root, name, front, body="Do the thing.", files=None):
 
 @pytest.fixture
 def root(tmp_path):
-    write(tmp_path, "research", 'name: research\ndescription: "Plan and publish a report."\ntrigger: "/research; deep dives"',
-          files={"references/notes.md": "key {{HEVY_API_KEY}}", "font.woff2": b"\x00\xff\xfe"})
+    write(
+        tmp_path,
+        "research",
+        'name: research\ndescription: "Plan and publish a report."\ntrigger: "/research; deep dives"',
+        files={"references/notes.md": "key {{HEVY_API_KEY}}", "font.woff2": b"\x00\xff\xfe"},
+    )
     write(tmp_path, "buddy", "name: buddy\ndescription: >\n  Coach for flat days.\n  Use on /buddy.")
     write(tmp_path, "broken", "description: no name here")
     (tmp_path / "not-a-skill").mkdir()
@@ -39,6 +43,7 @@ def call(mcp, tool, **args):
     async def go():
         async with Client(mcp) as c:
             return (await c.call_tool(tool, args)).content[0].text
+
     return run(go())
 
 
@@ -118,6 +123,7 @@ def test_prompts_one_per_skill(root):
             names = {p.name for p in await c.list_prompts()}
             got = await c.get_prompt("research", {"request": "heat pumps"})
             return names, got.messages[0].content.text
+
     names, text = run(go())
     assert names == {"research", "buddy"}
     assert "Do the thing." in text and "Nicholas's request: heat pumps" in text
@@ -125,6 +131,7 @@ def test_prompts_one_per_skill(root):
 
 def test_skills_mount_puts_index_first():
     from fastmcp import FastMCP
+
     target = FastMCP("t", instructions="base")
     assert server.mount(server.group("skills"), target)
     names = {t.name for t in run(target.list_tools())}

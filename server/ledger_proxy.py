@@ -6,6 +6,7 @@ come from the environment, defaulting to folders under the home directory: LEDGE
 Ledger repo), LEDGER_BIN (its `ledger` command line) and LEDGER_DB (the database). Importing this fails if the script or
 the command is missing, so server.py skips the group.
 """
+
 import os
 import sys
 from pathlib import Path
@@ -23,10 +24,21 @@ for needed in (SCRIPT, LEDGER_BIN):
 
 # The script is standard library only, so the connector's own interpreter runs it (launchd's PATH has no python).
 mcp = create_proxy(
-    {"mcpServers": {"ledger": {"command": sys.executable, "args": [str(SCRIPT)],
-                               "env": {"LEDGER_DB": DB, "LEDGER_BIN": str(LEDGER_BIN), "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                                       "LEDGER_DEVICE": "hub",       # this copy is the sync hub itself:
-                                       "LEDGER_AUTOSYNC": "0"}}}},   # it numbers issues and has nothing to sync with
+    {
+        "mcpServers": {
+            "ledger": {
+                "command": sys.executable,
+                "args": [str(SCRIPT)],
+                "env": {
+                    "LEDGER_DB": DB,
+                    "LEDGER_BIN": str(LEDGER_BIN),
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "LEDGER_DEVICE": "hub",  # this copy is the sync hub itself:
+                    "LEDGER_AUTOSYNC": "0",
+                },
+            }
+        }
+    },  # it numbers issues and has nothing to sync with
     # The script speaks the plain initialize-handshake protocol, like the Forge server.
     mode="legacy",
     name="Ledger",

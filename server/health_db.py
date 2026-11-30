@@ -7,6 +7,7 @@ metric and local date (`partials`), and a day's value is rolled up from those.
 Written by health_import.py (hourly, launchd) and read by health_mcp.py (the connector's
 health_* tools). Dates are local (the Mac's time zone); weight is pounds.
 """
+
 import os
 import sqlite3
 import private
@@ -32,12 +33,41 @@ SUM, AVG, LAST, MIN, COUNT = "sum", "avg", "last", "min", "count"
 RULES = {
     "resting_heart_rate": MIN,
     "apple_stand_hour": COUNT,
-    **{m: LAST for m in ("weight_body_mass", "lean_body_mass", "body_fat_percentage", "body_mass_index",
-                         "vo2_max", "height", "waist_circumference")},
+    **{
+        m: LAST
+        for m in (
+            "weight_body_mass",
+            "lean_body_mass",
+            "body_fat_percentage",
+            "body_mass_index",
+            "vo2_max",
+            "height",
+            "waist_circumference",
+        )
+    },
 }
 # Units whose readings add up over a day (steps, energy, time, distance, food amounts).
-SUM_UNITS = {"count", "kcal", "kJ", "min", "hr", "s", "km", "mi", "m", "ft", "yd", "g", "mg", "mcg", "L", "mL",
-             "fl_oz_us", "cups", "IU"}
+SUM_UNITS = {
+    "count",
+    "kcal",
+    "kJ",
+    "min",
+    "hr",
+    "s",
+    "km",
+    "mi",
+    "m",
+    "ft",
+    "yd",
+    "g",
+    "mg",
+    "mcg",
+    "L",
+    "mL",
+    "fl_oz_us",
+    "cups",
+    "IU",
+}
 
 
 def connect(path: str = DB_PATH) -> sqlite3.Connection:

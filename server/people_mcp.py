@@ -1,4 +1,5 @@
 """The people_* connector tools: who's who in Nicholas's life and keeping in touch (people_data.py)."""
+
 from typing import Annotated
 
 from fastmcp import FastMCP

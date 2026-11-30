@@ -4,6 +4,7 @@ Each operation is one small JXA script. User text only ever arrives as a JSON ar
 argument, never in the script source. "Claude Queue" is the one playlist this code
 fills and replays for album/artist/song requests; nothing else in the library changes.
 """
+
 import asyncio
 import json
 
@@ -25,7 +26,8 @@ class MusicError(ToolError):
 
 async def _osascript(args: list[str], timeout: float = TIMEOUT_S) -> str:
     proc = await asyncio.create_subprocess_exec(
-        OSASCRIPT, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        OSASCRIPT, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+    )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout)
     except TimeoutError:
@@ -34,8 +36,10 @@ async def _osascript(args: list[str], timeout: float = TIMEOUT_S) -> str:
     if proc.returncode:
         message = err.decode().strip()
         if "-1743" in message or "Not authorized" in message:
-            raise MusicError(f"{HOST} isn't allowed to control Music yet: System Settings → Privacy & Security → "
-                             "Automation → allow Music for the Life connector.")
+            raise MusicError(
+                f"{HOST} isn't allowed to control Music yet: System Settings → Privacy & Security → "
+                "Automation → allow Music for the Life connector."
+            )
         message = message.split("Error: ", 1)[-1].rsplit(" (-", 1)[0]
         raise MusicError(f"Music: {message[:200]}")
     return out.decode().strip()
@@ -96,24 +100,35 @@ end run"""
 
 _PRELUDE = 'function run(argv) { const a = JSON.parse(argv[0]); const M = Application("Music"); '
 
-STATE = _PRELUDE + '''
+STATE = (
+    _PRELUDE
+    + '''
   const s = String(M.playerState());
   let track = null;
   try { if (s !== "stopped") { const t = M.currentTrack; track = {name: t.name(), artist: t.artist(), album: t.album()}; } } catch (e) {}
   return JSON.stringify({state: s, track, shuffle: M.shuffleEnabled()});
 }'''
+)
 
-PLAYLISTS = _PRELUDE + '''
+PLAYLISTS = (
+    _PRELUDE
+    + '''
   return JSON.stringify(M.userPlaylists().map(p => p.name()).filter(n => n !== a.queue));
 }'''
+)
 
-SEARCH = _PRELUDE + '''
+SEARCH = (
+    _PRELUDE
+    + '''
   const only = {album: "albums", artist: "artists", song: "songs"}[a.kind] || "all";
   const hits = M.search(M.libraryPlaylists[0], {for: a.query, only});
   return JSON.stringify(hits.slice(0, a.limit).map(t => ({name: t.name(), artist: t.artist(), album: t.album()})));
 }'''
+)
 
-PLAY = _PRELUDE + '''
+PLAY = (
+    _PRELUDE
+    + '''
   if (a.shuffle !== null) M.shuffleEnabled = a.shuffle;
   const t = a.target;
   if (t.kind === "playlist") {
@@ -147,24 +162,44 @@ PLAY = _PRELUDE + '''
   q.play();
   return JSON.stringify(t.kind + " " + t.name + " (" + tracks.length + " track" + (tracks.length === 1 ? "" : "s") + ")");
 }'''
+)
 
-CONTROL = _PRELUDE + '''
+CONTROL = (
+    _PRELUDE
+    + '''
   ({pause: () => M.pause(), resume: () => M.play(), next: () => M.nextTrack(), previous: () => M.previousTrack()})[a.action]();
   return JSON.stringify(String(M.playerState()));
 }'''
+)
+
 
 class MusicApp:
     async def airplay_devices(self) -> list[dict]:
         rows = [line.split("\t") for line in (await run_applescript(AS_AIRPLAY)).splitlines() if line.strip()]
-        return [{"id": r[0], "name": r[1], "kind": r[2], "selected": r[3] == "true", "active": r[4] == "true",
-                 "available": r[5] == "true", "volume": int(r[6])} for r in rows if len(r) == 7]
+        return [
+            {
+                "id": r[0],
+                "name": r[1],
+                "kind": r[2],
+                "selected": r[3] == "true",
+                "active": r[4] == "true",
+                "available": r[5] == "true",
+                "volume": int(r[6]),
+            }
+            for r in rows
+            if len(r) == 7
+        ]
 
     async def state(self) -> dict:
         """Player state and track, plus the speakers Music is set to play to (from each speaker's flag)."""
         s = await run_jxa(STATE)
         chosen = [d for d in await self.airplay_devices() if d["selected"]]
-        return {**s, "devices": [d["name"] for d in chosen], "device_ids": [d["id"] for d in chosen],
-                "device_kinds": [d["kind"] for d in chosen]}
+        return {
+            **s,
+            "devices": [d["name"] for d in chosen],
+            "device_ids": [d["id"] for d in chosen],
+            "device_kinds": [d["kind"] for d in chosen],
+        }
 
     async def playlists(self) -> list[str]:
         return await run_jxa(PLAYLISTS, {"queue": QUEUE})
@@ -174,8 +209,9 @@ class MusicApp:
 
     async def play(self, target: dict, device_ids: list[str], shuffle: bool | None) -> str:
         await self.set_devices(device_ids)
-        return await run_jxa(PLAY, {"target": target, "shuffle": shuffle, "queue": QUEUE,
-                                    "marker": QUEUE_MARKER, "cap": QUEUE_CAP})
+        return await run_jxa(
+            PLAY, {"target": target, "shuffle": shuffle, "queue": QUEUE, "marker": QUEUE_MARKER, "cap": QUEUE_CAP}
+        )
 
     async def control(self, action: str) -> str:
         return await run_jxa(CONTROL, {"action": action})

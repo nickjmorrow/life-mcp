@@ -14,13 +14,19 @@ AUDIO = "app:/v1/users/U1/audio"
 @pytest.fixture
 def fake(tmp_path):
     f = FakeAPI()
-    f.routes[("GET", NAP)] = (200, {"defaultDuration": "00:20:00", "defaultLevels": {"pod": -30, "pillow": -30},
-                                    "alarmRequested": False})
+    f.routes[("GET", NAP)] = (
+        200,
+        {"defaultDuration": "00:20:00", "defaultLevels": {"pod": -30, "pillow": -30}, "alarmRequested": False},
+    )
     f.routes[("GET", f"{NAP}/status")] = (404, {"message": "No active nap"})
-    f.routes[("GET", f"{AUDIO}/tracks")] = (200, {"tracks": [{"id": "pink-noise", "name": "Pink Noise"},
-                                                             {"id": "rain", "name": "Gentle Rain"}]})
-    f.routes[("GET", f"{AUDIO}/player")] = (200, {"state": "Playing", "volume": 30,
-                                                  "currentTrack": {"id": "rain", "name": "Gentle Rain"}})
+    f.routes[("GET", f"{AUDIO}/tracks")] = (
+        200,
+        {"tracks": [{"id": "pink-noise", "name": "Pink Noise"}, {"id": "rain", "name": "Gentle Rain"}]},
+    )
+    f.routes[("GET", f"{AUDIO}/player")] = (
+        200,
+        {"state": "Playing", "volume": 30, "currentTrack": {"id": "rain", "name": "Gentle Rain"}},
+    )
     eightsleep_mcp._api = make_api(tmp_path, f)
     return f
 
@@ -29,14 +35,19 @@ def call(tool, **args):
     async def go():
         async with Client(eightsleep_mcp.mcp) as client:
             return (await client.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
 def test_start_nap_defaults(fake):
     assert call("eight_sleep_start_nap") == "Nap started: 20 min at -3, no alarm"
-    assert fake.api_calls("POST") == [("POST", f"{NAP}/activate", {"duration": "00:20:00",
-                                                                    "levels": {"pod": -30, "pillow": -30},
-                                                                    "alarmRequested": False})]
+    assert fake.api_calls("POST") == [
+        (
+            "POST",
+            f"{NAP}/activate",
+            {"duration": "00:20:00", "levels": {"pod": -30, "pillow": -30}, "alarmRequested": False},
+        )
+    ]
 
 
 def test_start_nap_custom(fake):
@@ -69,9 +80,11 @@ def test_list_sounds_no_speaker(fake):
 def test_play_sound_by_loose_name(fake):
     assert call("eight_sleep_play_sound", track="rain", volume=25) == "Playing Gentle Rain at 25 (until stopped)"
     puts = fake.api_calls("PUT")
-    assert puts == [("PUT", f"{AUDIO}/player/currentTrack", {"id": "rain", "stopCriteria": "ManualStop"}),
-                    ("PUT", f"{AUDIO}/player/volume", {"volume": 25}),
-                    ("PUT", f"{AUDIO}/player/state", {"state": "Playing"})]
+    assert puts == [
+        ("PUT", f"{AUDIO}/player/currentTrack", {"id": "rain", "stopCriteria": "ManualStop"}),
+        ("PUT", f"{AUDIO}/player/volume", {"volume": 25}),
+        ("PUT", f"{AUDIO}/player/state", {"state": "Playing"}),
+    ]
 
 
 def test_play_sound_unknown(fake):
@@ -95,7 +108,9 @@ def test_play_sound_no_speaker(fake):
 
 
 def test_start_nap_uses_his_alarm_default(fake):
-    fake.routes[("GET", NAP)] = (200, {"defaultDuration": "00:20:00", "defaultLevels": {"pod": -100, "pillow": -100},
-                                       "alarmRequested": True})
+    fake.routes[("GET", NAP)] = (
+        200,
+        {"defaultDuration": "00:20:00", "defaultLevels": {"pod": -100, "pillow": -100}, "alarmRequested": True},
+    )
     assert call("eight_sleep_start_nap") == "Nap started: 20 min at -10, alarm at the end"
     assert fake.api_calls("POST")[0][2]["alarmRequested"] is True

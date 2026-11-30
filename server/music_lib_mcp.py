@@ -5,6 +5,7 @@ goes through the Apple Music API (applemusic_api.py). Songs are named as "Name",
 a library id (16 hex digits) or a catalog id (all digits); outputs show ids in [brackets] so
 Claude can pass them on. If the API isn't set up or signed in, the library tools still work.
 """
+
 import asyncio
 import random
 import re
@@ -26,7 +27,7 @@ READ = {"readOnlyHint": True}
 WRITE = {"readOnlyHint": False, "destructiveHint": False}
 DESTRUCTIVE = {"readOnlyHint": False, "destructiveHint": True}
 
-SYNC_WAIT_S = 25   # how long (claude.ai gives a tool call about a minute) to wait for something added through the API to reach the server Mac's library
+SYNC_WAIT_S = 25  # how long (claude.ai gives a tool call about a minute) to wait for something added through the API to reach the server Mac's library
 SYNC_POLL_S = 5
 
 _lib: MusicLibrary | None = None
@@ -45,12 +46,18 @@ def api() -> AppleMusic:
     return _api
 
 
-Songs = Annotated[list[str] | None, Field(description=(
-    "Songs: 'Name', 'Name — Artist', a library id (16 hex) or a catalog id (8+ digits, from catalog search)"))]
+Songs = Annotated[
+    list[str] | None,
+    Field(
+        description=(
+            "Songs: 'Name', 'Name — Artist', a library id (16 hex) or a catalog id (8+ digits, from catalog search)"
+        )
+    ),
+]
 LastSkipped = Annotated[int | None, Field(ge=1, le=50, description="Use the N most recently skipped songs")]
 Playlist = Annotated[str, Field(description="Playlist name (exact or a unique part of it) or its id")]
 ExactPlaylist = Annotated[str, Field(description="The playlist's exact name or its id")]
-CATALOG_ID = re.compile(r"^\d{8,}$")   # short all-digit refs are song titles ("1979", "22")
+CATALOG_ID = re.compile(r"^\d{8,}$")  # short all-digit refs are song titles ("1979", "22")
 
 
 def _when(value) -> str:
@@ -110,8 +117,11 @@ async def _playlist(name: str, exact_only: bool = False) -> dict:
         return by_id[0]
     exact = [p for p in lists if p["name"].lower() == key]
     if len(exact) > 1:
-        raise ToolError(f"He has {len(exact)} playlists called '{name}': "
-                        + ", ".join(f"[{p['id']}] {p['count']} songs" for p in exact) + ". Use the id.")
+        raise ToolError(
+            f"He has {len(exact)} playlists called '{name}': "
+            + ", ".join(f"[{p['id']}] {p['count']} songs" for p in exact)
+            + ". Use the id."
+        )
     if exact:
         return exact[0]
     partial = [] if exact_only else [p for p in lists if key in p["name"].lower()]
@@ -134,6 +144,7 @@ async def _into_library(wanted: list[dict], wait: bool = True) -> list[dict | No
     for iCloud to bring them here unless wait=False. Matched on name, artist and album (another album
     is another version), newest copy first.
     Playlists go through the library because a playlist made by script stays local until it has a song."""
+
     def exact(name, artist, album):
         return (name or "").strip().lower(), (artist or "").strip().lower(), (album or "").strip().lower()
 
@@ -143,15 +154,20 @@ async def _into_library(wanted: list[dict], wait: bool = True) -> list[dict | No
     deadline = asyncio.get_running_loop().time() + (SYNC_WAIT_S if wait else 0)
     while True:
         by_exact, by_loose = {}, {}
-        for s in await lib().songs():       # newest copy wins; another album is another version
-            for table, k in ((by_exact, exact(s["name"], s["artist"], s["album"])),
-                             (by_loose, loose(s["name"], s["artist"], s["album"]))):
+        for s in await lib().songs():  # newest copy wins; another album is another version
+            for table, k in (
+                (by_exact, exact(s["name"], s["artist"], s["album"])),
+                (by_loose, loose(s["name"], s["artist"], s["album"])),
+            ):
                 if k not in table or (s["added"] or "") > (table[k]["added"] or ""):
                     table[k] = s
         # The exact title first, so "Human Voice" and "Human Voice (Mixed)" stay apart; the loose
         # key only when Music's title differs from Apple's ("feat." moved, brackets changed).
-        hits = [by_exact.get(exact(c["name"], c.get("artist"), c.get("album")))
-                or by_loose.get(loose(c["name"], c.get("artist"), c.get("album"))) for c in wanted]
+        hits = [
+            by_exact.get(exact(c["name"], c.get("artist"), c.get("album")))
+            or by_loose.get(loose(c["name"], c.get("artist"), c.get("album")))
+            for c in wanted
+        ]
         if all(hits) or asyncio.get_running_loop().time() >= deadline:
             break
         await asyncio.sleep(SYNC_POLL_S)
@@ -198,9 +214,15 @@ async def _songs_in_order(songs: list[str] | None, last_skipped: int | None) -> 
     by_id = {s["id"]: s for s in everything}
     by_catalog = {c["id"]: c for c in cat["added"] + cat["owned"]}
     ids, labels = [], []
-    picks = [(found[r]["id"], label(found[r])) if r in found else
-             (cat["ids"].get(r), f"{by_catalog[r]['name']} — {by_catalog[r].get('artist', '')}" if r in by_catalog else None)
-             for r in refs]
+    picks = [
+        (found[r]["id"], label(found[r]))
+        if r in found
+        else (
+            cat["ids"].get(r),
+            f"{by_catalog[r]['name']} — {by_catalog[r].get('artist', '')}" if r in by_catalog else None,
+        )
+        for r in refs
+    ]
     if last_skipped:
         picks += [(s["id"], label(s)) for s in recent(everything, "skipped", limit=last_skipped)]
     for i, name in picks:
@@ -218,10 +240,14 @@ def _not_synced(cat: dict) -> str:
     if not missing:
         return out
     names = ", ".join(f"{c['name']} — {c.get('artist', '')}" for c in missing)
-    return out + f" Added to his library but it hasn't reached {HOST} yet, so not in the playlist: {names}; add it again in a minute."
+    return (
+        out
+        + f" Added to his library but it hasn't reached {HOST} yet, so not in the playlist: {names}; add it again in a minute."
+    )
 
 
 # --- listening ------------------------------------------------------------------------------------
+
 
 @mcp.tool(annotations=READ)
 async def music_recent(
@@ -233,23 +259,35 @@ async def music_recent(
     newest first, with play/skip counts and favorite (♥)."""
     rows = recent(await lib().songs(), kind, days, limit)
     field = "played" if kind == "played" else "skipped"
-    return "\n".join(f"{_when(s[field])}: {_line(s, f'plays {s['plays']}, skips {s['skips']}')}" for s in rows) \
+    return (
+        "\n".join(f"{_when(s[field])}: {_line(s, f'plays {s['plays']}, skips {s['skips']}')}" for s in rows)
         or f"Nothing {kind} {'in that window' if days else 'yet'}."
+    )
 
 
 @mcp.tool(annotations=READ)
 async def music_top(
     by: Annotated[Literal["song", "artist", "album", "genre"], Field(description="What to rank")] = "song",
     limit: Annotated[int, Field(ge=1, le=100)] = 15,
-    days: Annotated[int | None, Field(ge=1, le=3650, description=(
-        "Only songs played in the last N days (ranked by their all-time plays; Music keeps no per-day counts)"))] = None,
+    days: Annotated[
+        int | None,
+        Field(
+            ge=1,
+            le=3650,
+            description=(
+                "Only songs played in the last N days (ranked by their all-time plays; Music keeps no per-day counts)"
+            ),
+        ),
+    ] = None,
 ) -> str:
     """His most played songs, artists, albums or genres (all-time play counts from his library)."""
     rows = top(await lib().songs(), by, limit, days)
     if by == "song":
         return "\n".join(f"{i}. {n} — {p} plays" for i, (n, p, _) in enumerate(rows, 1)) or "No plays yet."
-    return "\n".join(f"{i}. {n} — {p} plays across {c} song{'s' * (c != 1)}"
-                     for i, (n, p, c) in enumerate(rows, 1)) or "No plays yet."
+    return (
+        "\n".join(f"{i}. {n} — {p} plays across {c} song{'s' * (c != 1)}" for i, (n, p, c) in enumerate(rows, 1))
+        or "No plays yet."
+    )
 
 
 @mcp.tool(annotations=READ)
@@ -258,17 +296,23 @@ async def music_taste() -> str:
     favorites, what he skips most, and Apple Music heavy rotation. Read this before suggesting music."""
     songs = await lib().songs()
     favorites = [s for s in songs if s["favorite"]]
-    lines = [f"Library: {len(songs)} songs, {len(favorites)} favorites, "
-             f"{sum(1 for s in songs if s['disliked'])} disliked."]
+    lines = [
+        f"Library: {len(songs)} songs, {len(favorites)} favorites, {sum(1 for s in songs if s['disliked'])} disliked."
+    ]
     lines.append("Top artists (all time): " + ", ".join(f"{n} ({p})" for n, p, _ in top(songs, "artist", 15)))
     lines.append("Top genres (all time): " + ", ".join(f"{n} ({p})" for n, p, _ in top(songs, "genre", 8)))
-    lines.append("Artists lately (songs played in the last 30 days): "
-                 + ", ".join(n for n, _, _ in top(songs, "artist", 15, days=30)))
+    lines.append(
+        "Artists lately (songs played in the last 30 days): "
+        + ", ".join(n for n, _, _ in top(songs, "artist", 15, days=30))
+    )
     lines.append("Most played lately: " + "; ".join(n for n, _, _ in top(songs, "song", 10, days=30)))
     newest = sorted(favorites, key=lambda s: s["added"] or "", reverse=True)[:12]
     lines.append("Newest favorites: " + "; ".join(label(s) for s in newest))
-    skippy = sorted((s for s in songs if (s["skips"] or 0) >= 3),
-                    key=lambda s: s["skips"] / max(1, s["plays"] + s["skips"]), reverse=True)[:10]
+    skippy = sorted(
+        (s for s in songs if (s["skips"] or 0) >= 3),
+        key=lambda s: s["skips"] / max(1, s["plays"] + s["skips"]),
+        reverse=True,
+    )[:10]
     lines.append("Skips most (skips/plays): " + "; ".join(f"{label(s)} ({s['skips']}/{s['plays']})" for s in skippy))
     try:
         rotation = await api().heavy_rotation()
@@ -287,7 +331,8 @@ async def music_song_info(songs: Songs = None, last_skipped: LastSkipped = None)
     return "\n".join(
         f"{_line(s)}: {s['album']}, {s['genre']}; plays {s['plays']} (last {_when(s['played'])}), skips {s['skips']} "
         f"(last {_when(s['skipped'])}); added {_when(s['added'])}; playlists: {', '.join(where.get(s['id'], [])) or 'none'}"
-        for s in chosen)
+        for s in chosen
+    )
 
 
 @mcp.tool(annotations=READ)
@@ -295,24 +340,37 @@ async def music_history(limit: Annotated[int, Field(ge=1, le=100)] = 30) -> str:
     """Apple Music's own record of what he played recently on all his devices (including songs not in
     his library), plus heavy rotation. Needs the Apple Music sign-in."""
     played, rotation = await asyncio.gather(api().recently_played(limit), api().heavy_rotation())
-    return ("Recently played:\n" + "\n".join(f"- {_cat_line(c)}" for c in played)
-            + "\n\nHeavy rotation:\n" + "\n".join(f"- {_cat_line(c)}" for c in rotation))
+    return (
+        "Recently played:\n"
+        + "\n".join(f"- {_cat_line(c)}" for c in played)
+        + "\n\nHeavy rotation:\n"
+        + "\n".join(f"- {_cat_line(c)}" for c in rotation)
+    )
 
 
 # --- favorites ------------------------------------------------------------------------------------
 
+
 @mcp.tool(annotations=WRITE)
 async def music_set_favorite(
-    action: Annotated[Literal["favorite", "unfavorite", "dislike", "clear"], Field(description=(
-        "favorite; unfavorite (remove from favorites); dislike (Apple plays it less); clear (neither)"))],
+    action: Annotated[
+        Literal["favorite", "unfavorite", "dislike", "clear"],
+        Field(
+            description=("favorite; unfavorite (remove from favorites); dislike (Apple plays it less); clear (neither)")
+        ),
+    ],
     songs: Songs = None,
     last_skipped: LastSkipped = None,
 ) -> str:
     """Favorite, unfavorite or dislike songs, by name/id or "the last N I skipped". Changes sync to
     his phone through iCloud."""
     chosen, catalog, _ = await _pick(songs, last_skipped)
-    favorite, disliked = {"favorite": (True, False), "unfavorite": (False, None),
-                          "dislike": (False, True), "clear": (False, False)}[action]
+    favorite, disliked = {
+        "favorite": (True, False),
+        "unfavorite": (False, None),
+        "dislike": (False, True),
+        "clear": (False, False),
+    }[action]
     done, failed = [], []
     if chosen:
         try:
@@ -324,7 +382,7 @@ async def music_set_favorite(
         for cid in catalog:
             try:
                 if action == "unfavorite":
-                    if await api().rating(cid) == 1:      # leave a dislike alone
+                    if await api().rating(cid) == 1:  # leave a dislike alone
                         await api().rate(cid, None)
                 else:
                     await api().rate(cid, {"favorite": 1, "dislike": -1}.get(action))
@@ -339,6 +397,7 @@ async def music_set_favorite(
 
 
 # --- playlists ------------------------------------------------------------------------------------
+
 
 async def _new_name(name: str) -> str:
     name = (name or "").strip()
@@ -356,10 +415,15 @@ async def music_show_playlist(playlist: Playlist, limit: Annotated[int, Field(ge
     """The songs in one of his playlists, in order."""
     p = await _playlist(playlist)
     rows = await lib().playlist_songs(p["id"])
-    head = f"{p['name']}{' (smart)' if p['smart'] else ''}: {len(rows)} songs" + \
-        (f" — {p['description']}" if p.get("description") else "")
-    return head + "\n" + "\n".join(f"{i}. {label(s)} [{s['id']}]" for i, s in enumerate(rows[:limit], 1)) \
+    head = f"{p['name']}{' (smart)' if p['smart'] else ''}: {len(rows)} songs" + (
+        f" — {p['description']}" if p.get("description") else ""
+    )
+    return (
+        head
+        + "\n"
+        + "\n".join(f"{i}. {label(s)} [{s['id']}]" for i, s in enumerate(rows[:limit], 1))
         + (f"\n… and {len(rows) - limit} more" if len(rows) > limit else "")
+    )
 
 
 @mcp.tool(annotations=WRITE)
@@ -390,7 +454,9 @@ async def music_add_to_playlist(playlist: Playlist, songs: Songs = None, last_sk
 
 
 @mcp.tool(annotations=WRITE)
-async def music_remove_from_playlist(playlist: ExactPlaylist, songs: Songs = None, last_skipped: LastSkipped = None) -> str:
+async def music_remove_from_playlist(
+    playlist: ExactPlaylist, songs: Songs = None, last_skipped: LastSkipped = None
+) -> str:
     """Take songs out of a playlist (every copy). The songs stay in his library."""
     p = await _playlist(playlist, exact_only=True)
     _editable(p)
@@ -412,8 +478,10 @@ async def music_remove_from_playlist(playlist: ExactPlaylist, songs: Songs = Non
     saved = backup(p, rows, "remove")
     r = await lib().remove(p["id"], ids)
     gone = list(dict.fromkeys(label(s) for s in chosen))
-    return (f"Removed {r['removed']} from '{r['name']}' ({r['count']} songs now): {', '.join(gone)}. "
-            f"Old list saved to {saved.name}.")
+    return (
+        f"Removed {r['removed']} from '{r['name']}' ({r['count']} songs now): {', '.join(gone)}. "
+        f"Old list saved to {saved.name}."
+    )
 
 
 @mcp.tool(annotations=WRITE)
@@ -436,9 +504,15 @@ async def music_rename_playlist(
 @mcp.tool(annotations=WRITE)
 async def music_reorder_playlist(
     playlist: ExactPlaylist,
-    by: Annotated[Literal["plays", "newest", "artist", "name", "shuffle", "reverse", "custom"], Field(description=(
-        "plays (most played first), newest (most recently added to his library first), artist, name, "
-        "shuffle, reverse, or custom (songs listed in `order` first, the rest after)"))],
+    by: Annotated[
+        Literal["plays", "newest", "artist", "name", "shuffle", "reverse", "custom"],
+        Field(
+            description=(
+                "plays (most played first), newest (most recently added to his library first), artist, name, "
+                "shuffle, reverse, or custom (songs listed in `order` first, the rest after)"
+            )
+        ),
+    ],
     order: Songs = None,
 ) -> str:
     """Reorder a playlist (Music has no move, so it's emptied and refilled in the new order)."""
@@ -464,13 +538,16 @@ async def music_reorder_playlist(
             raise ToolError("For a custom order, list the songs in `order`.")
         first = resolve_songs(order, full)
         rest = list(full)
-        for s in first:                      # take one copy each; repeats stay in the rest
+        for s in first:  # take one copy each; repeats stay in the rest
             rest.remove(next(x for x in rest if x["id"] == s["id"]))
         full = first + rest
     saved = backup(p, rows, "reorder")
     r = await lib().reorder(p["id"], [s["id"] for s in full], len(rows))
-    return f"Reordered '{r['name']}' ({r['count']} songs) by {by}. Starts: " + \
-        "; ".join(label(s) for s in full[:5]) + f". Old order saved to {saved.name}."
+    return (
+        f"Reordered '{r['name']}' ({r['count']} songs) by {by}. Starts: "
+        + "; ".join(label(s) for s in full[:5])
+        + f". Old order saved to {saved.name}."
+    )
 
 
 @mcp.tool(annotations=DESTRUCTIVE)
@@ -485,11 +562,14 @@ async def music_delete_playlist(
         return f"Not deleted. '{p['name']}' has {p['count']} songs; ask him, then call again with confirm=true."
     saved = backup(p, await lib().playlist_songs(p["id"]), "delete")
     r = await lib().delete(p["id"])
-    return f"Deleted the playlist '{r['name']}' ({p['count']} songs; they're still in his library). " \
-           f"Its song list is saved in {saved.name}."
+    return (
+        f"Deleted the playlist '{r['name']}' ({p['count']} songs; they're still in his library). "
+        f"Its song list is saved in {saved.name}."
+    )
 
 
 # --- discovery (Apple Music catalog) ----------------------------------------------------------------
+
 
 async def _library_keys() -> set:
     try:
@@ -501,16 +581,21 @@ async def _library_keys() -> set:
 @mcp.tool(annotations=READ)
 async def music_search_catalog(
     query: str,
-    types: Annotated[list[Literal["songs", "albums", "artists", "playlists"]] | None, Field(
-        description="What to look for; default all four")] = None,
+    types: Annotated[
+        list[Literal["songs", "albums", "artists", "playlists"]] | None,
+        Field(description="What to look for; default all four"),
+    ] = None,
     limit: Annotated[int, Field(ge=1, le=25)] = 8,
 ) -> str:
     """Search all of Apple Music (not just his library). Songs already in his library are marked.
     Pass the [ids] to music_add_to_playlist, music_add_to_library, music_play_catalog or music_artist."""
     types = types or ["songs", "albums", "artists", "playlists"]
     res, mine = await asyncio.gather(api().search(query, types, limit), _library_keys())
-    parts = [f"{t.capitalize()}:\n" + "\n".join(f"- {_cat_line(c, mine if t == 'songs' else None)}" for c in res[t])
-             for t in types if res.get(t)]
+    parts = [
+        f"{t.capitalize()}:\n" + "\n".join(f"- {_cat_line(c, mine if t == 'songs' else None)}" for c in res[t])
+        for t in types
+        if res.get(t)
+    ]
     return "\n\n".join(parts) or f"Nothing on Apple Music for '{query}'."
 
 
@@ -518,8 +603,13 @@ async def music_search_catalog(
 async def music_recommendations(limit: Annotated[int, Field(ge=1, le=30)] = 10) -> str:
     """Apple Music's personal recommendations for him (Made for You mixes, albums, playlists, stations)."""
     groups = await api().recommendations(limit)
-    return "\n\n".join(f"{g['title']}:\n" + "\n".join(f"- {_cat_line(c)} ({c['type'].rstrip('s')})" for c in g["items"])
-                       for g in groups) or "No recommendations right now."
+    return (
+        "\n\n".join(
+            f"{g['title']}:\n" + "\n".join(f"- {_cat_line(c)} ({c['type'].rstrip('s')})" for c in g["items"])
+            for g in groups
+        )
+        or "No recommendations right now."
+    )
 
 
 @mcp.tool(annotations=READ)
@@ -532,11 +622,17 @@ async def music_artist(
     a = await api().artist(aid)
     out = [f"{a['artist']['name']} [{aid}]" + (f" — {a['artist']['genre']}" if a['artist'].get('genre') else "")]
     mine = await _library_keys()
-    for key, title in (("top-songs", "Top songs"), ("latest-release", "Latest release"),
-                       ("full-albums", "Albums"), ("similar-artists", "Similar artists")):
+    for key, title in (
+        ("top-songs", "Top songs"),
+        ("latest-release", "Latest release"),
+        ("full-albums", "Albums"),
+        ("similar-artists", "Similar artists"),
+    ):
         if a.get(key):
-            out.append(f"{title}:\n" + "\n".join(f"- {_cat_line(c, mine if key == 'top-songs' else None)}"
-                                                 for c in a[key][:12]))
+            out.append(
+                f"{title}:\n"
+                + "\n".join(f"- {_cat_line(c, mine if key == 'top-songs' else None)}" for c in a[key][:12])
+            )
     return "\n\n".join(out)
 
 
@@ -551,14 +647,19 @@ async def music_charts(
     gid = None
     if genre:
         genres = await api().genres()
-        match = [g for g in genres if g["name"].lower() == genre.lower()] or \
-                [g for g in genres if genre.lower() in g["name"].lower()]
+        match = [g for g in genres if g["name"].lower() == genre.lower()] or [
+            g for g in genres if genre.lower() in g["name"].lower()
+        ]
         if not match:
             raise ToolError(f"No genre '{genre}'. Genres: {', '.join(g['name'] for g in genres[:40])}.")
         gid = match[0]["id"]
     res = await api().charts(types, gid, limit)
-    return "\n\n".join(f"Top {t}{' in ' + genre if genre else ''}:\n"
-                       + "\n".join(f"{i}. {_cat_line(c)}" for i, c in enumerate(res[t], 1)) for t in types if res.get(t))
+    return "\n\n".join(
+        f"Top {t}{' in ' + genre if genre else ''}:\n"
+        + "\n".join(f"{i}. {_cat_line(c)}" for i, c in enumerate(res[t], 1))
+        for t in types
+        if res.get(t)
+    )
 
 
 @mcp.tool(annotations=WRITE)
@@ -572,8 +673,9 @@ async def music_add_to_library(
         raise ToolError("Give catalog ids from music_search_catalog.")
     await api().add_to_library(songs or [], albums or [], playlists or [])
     named = [f"{c['name']} — {c.get('artist', '')}" for c in await api().songs(songs or [])]
-    return "Added to his library: " + "; ".join(named + [f"album {a}" for a in albums or []]
-                                                 + [f"playlist {p}" for p in playlists or []])
+    return "Added to his library: " + "; ".join(
+        named + [f"album {a}" for a in albums or []] + [f"playlist {p}" for p in playlists or []]
+    )
 
 
 @mcp.tool(annotations=WRITE)
@@ -589,7 +691,9 @@ async def music_play_catalog(
         raise ToolError("Give a catalog song or album id (digits) from music_search_catalog.")
     wanted = await api().songs([cid]) if kind == "song" else await api().album_songs(cid)
     if not wanted:
-        raise ToolError(f"Apple Music has no {kind} {cid}" + (" (is it an album? use kind=album)" if kind == "song" else "") + ".")
+        raise ToolError(
+            f"Apple Music has no {kind} {cid}" + (" (is it an album? use kind=album)" if kind == "song" else "") + "."
+        )
     await api().add_to_library(**({"songs": [cid]} if kind == "song" else {"albums": [cid]}))
     hits = await _into_library(wanted)
     ids, missing = [h["id"] for h in hits if h], [c for c, h in zip(wanted, hits) if not h]
@@ -599,9 +703,10 @@ async def music_play_catalog(
     speakers = music_mcp.resolve(rooms, await music_mcp._music_speakers())
     await music_mcp.music().play({"kind": "ids", "ids": ids, "name": title}, [s.id for s in speakers], None)
     missing = len(missing)
-    return f"Added {title} to his library and playing it ({len(ids)} song{'s' * (len(ids) != 1)}) in " \
-           f"{', '.join(s.name for s in speakers)}" + \
-           (f"; {missing} more hadn't synced to {HOST} yet" if missing else "")
+    return (
+        f"Added {title} to his library and playing it ({len(ids)} song{'s' * (len(ids) != 1)}) in "
+        f"{', '.join(s.name for s in speakers)}" + (f"; {missing} more hadn't synced to {HOST} yet" if missing else "")
+    )
 
 
 @mcp.tool(annotations=READ)
@@ -614,8 +719,10 @@ async def music_status() -> str:
         return "\n".join(lines)
     u = a.user()
     if not u:
-        lines.append(f"Apple Music API: key set up, but not signed in on {HOST}: {SIGN_IN}. "
-                     "Catalog search, artists and charts work meanwhile (US catalog).")
+        lines.append(
+            f"Apple Music API: key set up, but not signed in on {HOST}: {SIGN_IN}. "
+            "Catalog search, artists and charts work meanwhile (US catalog)."
+        )
         return "\n".join(lines)
     try:
         age = f"{(datetime.now(timezone.utc) - datetime.fromisoformat(u['saved'])).days} days ago"

@@ -17,13 +17,13 @@ def call(tool, **args):
     async def go():
         async with Client(music_mcp.mcp) as client:
             return (await client.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
 def test_play_playlist_in_rooms():
     m, _ = setup()
-    assert call("music_play", what="chill", rooms="kitchen and office") == \
-        "Playing playlist Chill in Kitchen, Office"
+    assert call("music_play", what="chill", rooms="kitchen and office") == "Playing playlist Chill in Kitchen, Office"
     assert m.calls == [("play", {"kind": "playlist", "name": "Chill"}, ["99", "101"], None)]
 
 
@@ -38,8 +38,10 @@ def test_play_prefers_playlist():
 def test_play_artist_from_search():
     m, _ = setup()
     # "Living Room" is both the Apple TV and the HomePod pair in Music's list; the room means the pair.
-    assert call("music_play", what="radiohead", rooms="the living room", shuffle=True) == \
-        "Playing artist Radiohead in Living Room, shuffled"
+    assert (
+        call("music_play", what="radiohead", rooms="the living room", shuffle=True)
+        == "Playing artist Radiohead in Living Room, shuffled"
+    )
     assert m.calls[0] == ("play", {"kind": "artist", "name": "Radiohead"}, ["56945"], True)
 
 
@@ -119,15 +121,16 @@ def test_now_playing_living_room_from_the_mac():
     # TestMac plays to "Living Room" (the Apple TV target); the pair's HomePods show TestMac's track.
     setup(FakeMusic(state="playing", devices_playing=["Living Room"]))
     out = call("music_now_playing", room="living room")
-    assert out == ("Living Room (2): playing Idioteque — Radiohead (Kid A), from TestMac\n"
-                   "Living Room (3): playing Idioteque — Radiohead (Kid A), from TestMac")
+    assert out == (
+        "Living Room (2): playing Idioteque — Radiohead (Kid A), from TestMac\n"
+        "Living Room (3): playing Idioteque — Radiohead (Kid A), from TestMac"
+    )
 
 
 def test_volume_living_room_while_mac_plays_there():
     m, p = setup(FakeMusic(state="playing", devices_playing=["Living Room"]))
     assert call("music_set_volume", room="living room", level=25) == "Living Room: volume 25"
     assert m.calls == [("volume", "56945", 25)] and p.calls == []
-
 
 
 # ── Review fixes ─────────────────────────────────────────────────────────
@@ -164,8 +167,10 @@ def test_list_speakers_uses_homepod_volume_and_matches_the_pair_not_the_tv():
     out = call("music_list_speakers")
     assert "Living Room (2) (HomePod): online, volume 62, TestMac playing here" in out
     assert "Living Room TV (Apple TV): online" in out
-    assert "Living Room TV (Apple TV): online, volume" not in out and \
-        "Living Room TV (Apple TV): online, TestMac playing here" not in out
+    assert (
+        "Living Room TV (Apple TV): online, volume" not in out
+        and "Living Room TV (Apple TV): online, TestMac playing here" not in out
+    )
 
 
 def test_tv_volume_does_not_change_the_pair():

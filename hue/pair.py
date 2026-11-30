@@ -5,6 +5,7 @@
 
 Prompts go to stderr, so only the two export lines reach stdout.
 """
+
 import os
 import sys
 import time

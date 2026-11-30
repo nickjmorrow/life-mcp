@@ -1,6 +1,7 @@
 """The HomePods (and Apple TV) themselves, via pyatv on the LAN. No pairing needed for
 HomePods (AirPlay pairing: NotNeeded; checked 2026-09-27). Devices are found by one
 scan, then each call connects by host (fast: ~1–3 s) and closes again."""
+
 import asyncio
 import os
 import sys
@@ -80,6 +81,7 @@ async def _isolated(label: str, make, limit: float | None = None):
                 loop.call_soon_threadsafe(settle, None, e)
             else:
                 loop.call_soon_threadsafe(settle, result)
+
         try:
             asyncio.run(main())
         except BaseException:  # noqa: BLE001 — the caller already has its answer or timed out
@@ -95,7 +97,7 @@ async def _isolated(label: str, make, limit: float | None = None):
 class HomePods:
     def __init__(self, addresses: dict[str, str] | None = None):
         self._addresses = dict(addresses or {})  # name → ip, refreshed by discover()
-        self._known: dict[str, dict] = {}         # last successful scan
+        self._known: dict[str, dict] = {}  # last successful scan
         self._scanned_at = 0.0
 
     async def discover(self) -> dict[str, dict]:
@@ -156,8 +158,13 @@ class HomePods:
                 app = atv.metadata.app.name if atv.metadata.app else None
             except Exception:
                 pass
-            return {"state": p.device_state.name.lower(), "title": p.title, "artist": p.artist,
-                    "album": p.album, "app": app}
+            return {
+                "state": p.device_state.name.lower(),
+                "title": p.title,
+                "artist": p.artist,
+                "album": p.album,
+                "app": app,
+            }
         finally:
             await _close(atv)
 
@@ -179,7 +186,9 @@ class HomePods:
         atv = await self._connect(name)
         try:
             rc = atv.remote_control
-            await _timed(name, {"pause": rc.pause, "resume": rc.play, "next": rc.next, "previous": rc.previous}[action]())
+            await _timed(
+                name, {"pause": rc.pause, "resume": rc.play, "next": rc.next, "previous": rc.previous}[action]()
+            )
         except pyatv.exceptions.NotSupportedError:
             raise HomePodError(f"'{name}' can't {action} right now (nothing playing?).")
         finally:

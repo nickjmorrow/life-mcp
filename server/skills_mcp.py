@@ -14,6 +14,7 @@ flashcard-review or hevy).
 A skill can name a secret as {{VAR}} (only the names in SECRETS); skill_load fills it from
 the service's environment (~/.zshrc.local via run.sh), so the repo never holds the value.
 """
+
 import dataclasses
 import os
 import re
@@ -52,8 +53,7 @@ def parse(skill_md: Path) -> Skill:
     name, description = meta.get("name"), meta.get("description")
     if not name or not description:
         raise ValueError("frontmatter needs name and description")
-    return Skill(str(name), str(description).strip(), str(meta.get("trigger") or description).strip(),
-                 skill_md.parent)
+    return Skill(str(name), str(description).strip(), str(meta.get("trigger") or description).strip(), skill_md.parent)
 
 
 def load_all(root: Path) -> dict[str, Skill]:
@@ -100,15 +100,20 @@ def build(root: Path | None = None) -> FastMCP:
         return skill
 
     def others(skill: Skill) -> list[str]:
-        return sorted(str(p.relative_to(skill.dir)) for p in skill.dir.rglob("*")
-                      if p.is_file() and p.name != "SKILL.md" and not p.name.startswith("."))
+        return sorted(
+            str(p.relative_to(skill.dir))
+            for p in skill.dir.rglob("*")
+            if p.is_file() and p.name != "SKILL.md" and not p.name.startswith(".")
+        )
 
     def body(skill: Skill) -> str:
         text = fill((skill.dir / "SKILL.md").read_text())
         files = others(skill)
         if files:
-            text += ("\n\n---\nFiles in this skill (read them with skill_file when the text points to"
-                     " them): " + ", ".join(files))
+            text += (
+                "\n\n---\nFiles in this skill (read them with skill_file when the text points to"
+                " them): " + ", ".join(files)
+            )
         return text
 
     @mcp.tool(annotations=READ)
@@ -148,6 +153,7 @@ def build(root: Path | None = None) -> FastMCP:
         def prompt(request: str = "") -> str:
             text = body(find(name))
             return text + (f"\n\n---\nNicholas's request: {request}" if request else "")
+
         return prompt
 
     for skill in load_all(root).values():

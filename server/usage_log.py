@@ -6,6 +6,7 @@ have been used in. Every tool call is also logged by name (record_call), so the
 lessons job can estimate the chats that used tools without calling memory_recall (and so never saw his memory or
 skill index). There's no chat id to group by (each MCP request gets its own session), so it groups calls by time. Logging never breaks a tool call.
 """
+
 import datetime as dt
 import json
 import os

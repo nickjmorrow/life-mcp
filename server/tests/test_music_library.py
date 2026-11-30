@@ -12,14 +12,28 @@ NOW = datetime(2026, 10, 1, 16, 0, tzinfo=timezone.utc)
 
 
 def song(i, name, artist, plays=0, played=None, skips=0, skipped=None, favorite=False, genre="Pop", album="A"):
-    return {"id": f"{i:016X}", "name": name, "artist": artist, "album": album, "genre": genre, "plays": plays,
-            "played": played, "skips": skips, "skipped": skipped, "favorite": favorite, "disliked": False,
-            "added": "2026-01-01T00:00:00.000Z", "seconds": 180.0}
+    return {
+        "id": f"{i:016X}",
+        "name": name,
+        "artist": artist,
+        "album": album,
+        "genre": genre,
+        "plays": plays,
+        "played": played,
+        "skips": skips,
+        "skipped": skipped,
+        "favorite": favorite,
+        "disliked": False,
+        "added": "2026-01-01T00:00:00.000Z",
+        "seconds": 180.0,
+    }
 
 
 SONGS = [
     song(1, "I'll Be Good", "Feed Me", 85, "2026-05-09T15:01:04.000Z", 6, "2026-10-01T15:36:35.000Z", True, "Dubstep"),
-    song(2, "Rumpta", "Solomun & Skrillex", 28, "2026-09-25T21:36:13.000Z", 2, "2026-09-28T21:10:04.000Z", True, "Dance"),
+    song(
+        2, "Rumpta", "Solomun & Skrillex", 28, "2026-09-25T21:36:13.000Z", 2, "2026-09-28T21:10:04.000Z", True, "Dance"
+    ),
     song(3, "Rush", "Troye Sivan", 80, "2026-09-11T20:11:31.000Z", 8, "2026-09-27T17:15:26.000Z"),
     song(4, "Love Again", "Dua Lipa", 10, "2026-09-30T10:00:00.000Z"),
     song(5, "Love Again (Akinyele Back)", "Run The Jewels", 247, "2026-09-29T10:00:00.000Z", genre="Hip-Hop/Rap"),
@@ -34,7 +48,10 @@ def test_recent_skips_newest_first():
 
 def test_recent_window():
     assert [s["name"] for s in ml.recent(SONGS, "skipped", days=3, now=NOW)] == ["I'll Be Good", "Rumpta"]
-    assert [s["name"] for s in ml.recent(SONGS, "played", days=3, now=NOW)] == ["Love Again", "Love Again (Akinyele Back)"]
+    assert [s["name"] for s in ml.recent(SONGS, "played", days=3, now=NOW)] == [
+        "Love Again",
+        "Love Again (Akinyele Back)",
+    ]
 
 
 def test_top_songs_and_artists():
@@ -50,13 +67,16 @@ def test_top_in_window_only_counts_recently_played():
     assert names == ["Hip-Hop/Rap", "Pop"]
 
 
-@pytest.mark.parametrize("ref,expect", [
-    ("Rumpta", 2),
-    ("rumpta — solomun & skrillex", 2),
-    ("Rush - Troye Sivan", 3),     # two copies: the one he plays
-    ("0000000000000004", 4),
-    ("i'll be", 1),                # contains, when nothing is exact
-])
+@pytest.mark.parametrize(
+    "ref,expect",
+    [
+        ("Rumpta", 2),
+        ("rumpta — solomun & skrillex", 2),
+        ("Rush - Troye Sivan", 3),  # two copies: the one he plays
+        ("0000000000000004", 4),
+        ("i'll be", 1),  # contains, when nothing is exact
+    ],
+)
 def test_resolve(ref, expect):
     assert ml.resolve_songs([ref], SONGS)[0]["id"] == f"{expect:016X}"
 
@@ -78,10 +98,12 @@ def test_resolve_missing():
 
 
 def test_playlists_hide_builtins_and_queue(tmp_path, monkeypatch):
-    rows = [{"id": "A", "name": "Music", "smart": True, "kind": "Music", "description": "", "count": 1047},
-            {"id": "B", "name": "workout", "smart": False, "kind": "none", "description": "", "count": 272},
-            {"id": "C", "name": "Claude Queue", "smart": False, "kind": "none", "description": "", "count": 3},
-            {"id": "D", "name": "Favorite Songs", "smart": True, "kind": "none", "description": "", "count": 413}]
+    rows = [
+        {"id": "A", "name": "Music", "smart": True, "kind": "Music", "description": "", "count": 1047},
+        {"id": "B", "name": "workout", "smart": False, "kind": "none", "description": "", "count": 272},
+        {"id": "C", "name": "Claude Queue", "smart": False, "kind": "none", "description": "", "count": 3},
+        {"id": "D", "name": "Favorite Songs", "smart": True, "kind": "none", "description": "", "count": 413},
+    ]
     fake_osascript(tmp_path, monkeypatch, f"echo '{json.dumps(rows)}'")
     assert [p["name"] for p in asyncio.run(ml.MusicLibrary().playlists())] == ["workout", "Favorite Songs"]
 

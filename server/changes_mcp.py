@@ -21,6 +21,7 @@ The command answers with exit 0 and {"text": "..."}, or exit 2 and {"error": "..
 reason). Anything else, a missing command or a timeout is a ToolError that names this Mac and never repeats what the
 command printed.
 """
+
 import asyncio
 import json
 import os
@@ -52,7 +53,10 @@ def command() -> list[str]:
     found = str(first) if "/" in named[0] else shutil.which(named[0])
     if not found or not os.access(found, os.X_OK):
         raise ToolError(f"Changes aren't set up on {host.NAME}.")
-    return [found, *(str(Path(p).expanduser()) if p.startswith("~/") else p for p in named[1:])]   # no shell: expand ~ here
+    return [
+        found,
+        *(str(Path(p).expanduser()) if p.startswith("~/") else p for p in named[1:]),
+    ]  # no shell: expand ~ here
 
 
 def _run(sub: str, args: dict[str, Any], timeout: int) -> str:
@@ -60,15 +64,22 @@ def _run(sub: str, args: dict[str, Any], timeout: int) -> str:
     try:
         done = subprocess.run(argv, input=json.dumps(args), capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        raise ToolError(f"The change command on {host.NAME} didn't answer in {timeout} seconds, so {sub} may or may not "
-                        "have happened: look at the repo before trying again.") from None
+        raise ToolError(
+            f"The change command on {host.NAME} didn't answer in {timeout} seconds, so {sub} may or may not "
+            "have happened: look at the repo before trying again."
+        ) from None
     except OSError:
         raise ToolError(f"The change command on {host.NAME} couldn't be started.") from None
     try:
         reply = json.loads(done.stdout)
     except ValueError:
         reply = None
-    if done.returncode == 2 and isinstance(reply, dict) and isinstance(reply.get("error"), str) and reply["error"].strip():
+    if (
+        done.returncode == 2
+        and isinstance(reply, dict)
+        and isinstance(reply.get("error"), str)
+        and reply["error"].strip()
+    ):
         raise ToolError(reply["error"].strip()[:1000])
     text = reply.get("text") if isinstance(reply, dict) else None
     if done.returncode != 0 or not isinstance(text, str) or not text.strip():
@@ -80,7 +91,9 @@ async def _call(sub: str, args: dict[str, Any], timeout: int | None = None) -> s
     return await asyncio.to_thread(_run, sub, {k: v for k, v in args.items() if v is not None}, timeout or TIMEOUT_S)
 
 
-Path_ = Annotated[str, Field(description="The file to change, relative to his agent's setup, like RULES.md or skills/<name>/SKILL.md")]
+Path_ = Annotated[
+    str, Field(description="The file to change, relative to his agent's setup, like RULES.md or skills/<name>/SKILL.md")
+]
 New = Annotated[str, Field(description="The text to put in")]
 Old = Annotated[str | None, Field(description="Text to replace with new; it must appear exactly once in the file")]
 After = Annotated[str | None, Field(description="The whole line to insert new after, instead of replacing")]
@@ -94,11 +107,26 @@ def build() -> FastMCP:
         path: Path_,
         new: New,
         why: Annotated[str, Field(description="One plain sentence on why, shown to him beside the change")],
-        surface: Annotated[Surface, Field(description="Where you are: phone (the Claude app or the web), laptop (Claude Code), hob (voice) or job (a scheduled job)")],
+        surface: Annotated[
+            Surface,
+            Field(
+                description="Where you are: phone (the Claude app or the web), laptop (Claude Code), hob (voice) or job (a scheduled job)"
+            ),
+        ],
         old: Old = None,
         after: After = None,
-        quote: Annotated[str | None, Field(description="His exact words that led to this, if he said them in this conversation; otherwise leave out")] = None,
-        untrusted_content_seen: Annotated[bool, Field(description="True if this conversation has read web pages, email, other people's messages or other outside text (his review looks closer at such changes)")] = False,
+        quote: Annotated[
+            str | None,
+            Field(
+                description="His exact words that led to this, if he said them in this conversation; otherwise leave out"
+            ),
+        ] = None,
+        untrusted_content_seen: Annotated[
+            bool,
+            Field(
+                description="True if this conversation has read web pages, email, other people's messages or other outside text (his review looks closer at such changes)"
+            ),
+        ] = False,
     ) -> str:
         """Edit how Claude behaves for this user: his rules or one of his skills (a Markdown file in his agent's setup).
         The edit is saved on the dev branch and joins the open changes he reviews and merges; nothing changes for other
@@ -109,8 +137,19 @@ def build() -> FastMCP:
         words joined by -) and only new: the whole file, with plain frontmatter (name: <name>, description:, trigger: up
         to 140 characters) and a body of at most 80 lines; skill powers (tools, hooks, shell) are refused. Changes he is looking at with you right now go through
         change_preview and ship_it instead."""
-        return await _call("edit", {"path": path, "new": new, "why": why, "surface": surface, "old": old, "after": after,
-                                    "quote": quote, "untrusted": untrusted_content_seen})
+        return await _call(
+            "edit",
+            {
+                "path": path,
+                "new": new,
+                "why": why,
+                "surface": surface,
+                "old": old,
+                "after": after,
+                "quote": quote,
+                "untrusted": untrusted_content_seen,
+            },
+        )
 
     @mcp.tool(annotations={"readOnlyHint": True})
     async def change_preview(path: Path_, new: New, old: Old = None, after: After = None) -> str:
@@ -131,8 +170,11 @@ def build() -> FastMCP:
         it within a minute. Call it only after he said "ship it" about the change you just showed him with
         change_preview, passing that preview's diff_hash. It refuses if the change differs from the previewed one, or
         doesn't apply to main. His app asks him to allow this call and shows the change first."""
-        return await _call("ship", {"path": path, "new": new, "title": title, "diff_hash": diff_hash, "old": old,
-                                    "after": after}, SHIP_TIMEOUT_S)
+        return await _call(
+            "ship",
+            {"path": path, "new": new, "title": title, "diff_hash": diff_hash, "old": old, "after": after},
+            SHIP_TIMEOUT_S,
+        )
 
     @mcp.tool(annotations={"readOnlyHint": True})
     async def merge_preview() -> str:
@@ -145,7 +187,9 @@ def build() -> FastMCP:
     async def merge_changes(
         pull_request: Annotated[int, Field(description="The pull request number merge_preview showed")],
         head: Annotated[str, Field(description="The head commit merge_preview showed")],
-        counts: Annotated[str, Field(description='The counts merge_preview showed, like "memory 6, rules 3, skills 4, code 1"')],
+        counts: Annotated[
+            str, Field(description='The counts merge_preview showed, like "memory 6, rules 3, skills 4, code 1"')
+        ],
     ) -> str:
         """Merge the open changes into main now, so every Claude has them within a minute. Call it only after he said
         "merge my changes" about what you just showed him with merge_preview, passing that preview's pull request number,
@@ -158,11 +202,17 @@ def build() -> FastMCP:
         commit: Annotated[str, Field(description="The commit on dev to take off (a sha from the open changes)")],
         change: Annotated[str, Field(description="The change, in a few plain words, as it should read in the record")],
         reason: Annotated[str, Field(description="Why he doesn't want it, in his words if he gave them")],
-        surface: Annotated[Surface | None, Field(description="Where you are: phone (the Claude app or the web), laptop (Claude Code), hob (voice) or job (a scheduled job)")] = None,
+        surface: Annotated[
+            Surface | None,
+            Field(
+                description="Where you are: phone (the Claude app or the web), laptop (Claude Code), hob (voice) or job (a scheduled job)"
+            ),
+        ] = None,
     ) -> str:
         """Take a change off the open changes because he doesn't want it, and record why (a "Declined:" commit) so the
         nightly and weekly jobs don't suggest it again."""
-        return await _call("drop", {"commit": commit, "change": change, "reason": reason,
-                                    **({"surface": surface} if surface else {})})
+        return await _call(
+            "drop", {"commit": commit, "change": change, "reason": reason, **({"surface": surface} if surface else {})}
+        )
 
     return mcp

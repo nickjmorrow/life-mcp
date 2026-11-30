@@ -10,10 +10,27 @@ import hoard_mcp
 
 LIBRARY = {
     "titles": [
-        {"pageId": "w-1", "name": "Nope", "year": 2022, "type": "movie", "status": "want", "tags": ["Rainy Day"],
-         "summary": "long text", "notesText": ""},
-        {"pageId": "abc", "name": "Get Out", "year": 2017, "type": "movie", "status": "done", "tags": ["Rainy Day"],
-         "rating": 5, "finished": "2026-01-02", "notesText": "loved it"},
+        {
+            "pageId": "w-1",
+            "name": "Nope",
+            "year": 2022,
+            "type": "movie",
+            "status": "want",
+            "tags": ["Rainy Day"],
+            "summary": "long text",
+            "notesText": "",
+        },
+        {
+            "pageId": "abc",
+            "name": "Get Out",
+            "year": 2017,
+            "type": "movie",
+            "status": "done",
+            "tags": ["Rainy Day"],
+            "rating": 5,
+            "finished": "2026-01-02",
+            "notesText": "loved it",
+        },
         {"pageId": "def", "name": "Severance", "type": "show", "status": "doing", "tags": [], "progress": "S2E4"},
     ],
     "tags": [{"title": "Rainy Day", "group": "Vibe", "count": 2}],
@@ -44,13 +61,15 @@ def call(tool, **args):
     async def go():
         async with Client(hoard_mcp.mcp) as client:
             return (await client.call_tool(tool, args)).content[0].text
+
     return json.loads(asyncio.run(go()))
 
 
 def test_library_filters_and_trims(calls):
     out = call("library", status="want")
     assert out["count"] == 1 and out["titles"] == [
-        {"pageId": "w-1", "name": "Nope", "year": 2022, "type": "movie", "status": "want", "tags": ["Rainy Day"]}]
+        {"pageId": "w-1", "name": "Nope", "year": 2022, "type": "movie", "status": "want", "tags": ["Rainy Day"]}
+    ]
     assert [t["name"] for t in call("library", tag="rainy day")["titles"]] == ["Nope", "Get Out"]
     assert [t["name"] for t in call("library", type="show")["titles"]] == ["Severance"]
     assert [t["name"] for t in call("library", name="get")["titles"]] == ["Get Out"]
@@ -59,8 +78,11 @@ def test_library_filters_and_trims(calls):
 def test_add_defaults_to_the_want_list(calls):
     calls.answers[("POST", "/api/titles")] = {"title": {**LIBRARY["titles"][0]}, "existed": False}
     out = call("add", name="Nope", type="movie", year=2022, tags=["Rainy Day"])
-    assert calls[0][:3] == ("POST", "/api/titles", {"name": "Nope", "type": "movie", "year": 2022,
-                                                    "fields": {"status": "want"}, "tags": ["Rainy Day"]})
+    assert calls[0][:3] == (
+        "POST",
+        "/api/titles",
+        {"name": "Nope", "type": "movie", "year": 2022, "fields": {"status": "want"}, "tags": ["Rainy Day"]},
+    )
     assert out["title"]["pageId"] == "w-1" and out["existed"] is False
 
 
@@ -118,27 +140,67 @@ def test_note_needs_text_and_plain_ids(calls):
 
 def test_get_returns_one_title_with_its_notes_and_details(calls):
     calls.answers[("GET", "/api/titles/abc")] = {
-        **LIBRARY["titles"][1], "propBlockId": "", "summary": "A photographer meets the family.", "director": ["Jordan Peele"],
-        "cast": ["Daniel Kaluuya"], "notes": [{"id": "n1", "text": "loved it"}], "notesText": "loved it", "createdAt": 5}
+        **LIBRARY["titles"][1],
+        "propBlockId": "",
+        "summary": "A photographer meets the family.",
+        "director": ["Jordan Peele"],
+        "cast": ["Daniel Kaluuya"],
+        "notes": [{"id": "n1", "text": "loved it"}],
+        "notesText": "loved it",
+        "createdAt": 5,
+    }
     out = call("get", page_id="abc")
     assert calls[0][:2] == ("GET", "/api/titles/abc")
-    assert out == {"pageId": "abc", "name": "Get Out", "year": 2017, "type": "movie", "status": "done", "tags": ["Rainy Day"],
-                   "rating": 5, "finished": "2026-01-02", "summary": "A photographer meets the family.",
-                   "director": ["Jordan Peele"], "cast": ["Daniel Kaluuya"], "notes": [{"id": "n1", "text": "loved it"}]}
+    assert out == {
+        "pageId": "abc",
+        "name": "Get Out",
+        "year": 2017,
+        "type": "movie",
+        "status": "done",
+        "tags": ["Rainy Day"],
+        "rating": 5,
+        "finished": "2026-01-02",
+        "summary": "A photographer meets the family.",
+        "director": ["Jordan Peele"],
+        "cast": ["Daniel Kaluuya"],
+        "notes": [{"id": "n1", "text": "loved it"}],
+    }
     with pytest.raises(ToolError, match="page_id must be"):
         call("get", page_id="../x")
 
 
 def test_suggest_from_one_source(calls):
-    calls.answers[("POST", "/api/suggest")] = {"suggestions": [
-        {"id": "s1", "name": "Us", "year": 2019, "type": "movie", "why": "same director", "source": "Rainy Day",
-         "tag": "Rainy Day", "fields": {"imdb": "tt1"}, "state": "new", "createdAt": 1}]}
+    calls.answers[("POST", "/api/suggest")] = {
+        "suggestions": [
+            {
+                "id": "s1",
+                "name": "Us",
+                "year": 2019,
+                "type": "movie",
+                "why": "same director",
+                "source": "Rainy Day",
+                "tag": "Rainy Day",
+                "fields": {"imdb": "tt1"},
+                "state": "new",
+                "createdAt": 1,
+            }
+        ]
+    }
     out = call("suggest", tag="Rainy Day", count=3)
     method, path, body, timeout = calls[0]
     assert (method, path, body) == ("POST", "/api/suggest", {"tag": "Rainy Day", "count": 3})
     assert timeout == hoard_mcp.SUGGEST_TIMEOUT_S
-    assert out["suggestions"] == [{"id": "s1", "name": "Us", "year": 2019, "type": "movie", "why": "same director",
-                                   "source": "Rainy Day", "tag": "Rainy Day"}]
+    assert out["suggestions"] == [
+        {
+            "id": "s1",
+            "name": "Us",
+            "year": 2019,
+            "type": "movie",
+            "why": "same director",
+            "source": "Rainy Day",
+            "tag": "Rainy Day",
+        }
+    ]
     with pytest.raises(ToolError, match="exactly one"):
         call("suggest", tag="A", person="B")
     with pytest.raises(ToolError, match="exactly one"):
@@ -169,5 +231,6 @@ def test_request_sends_json_and_reports_hoards_error(monkeypatch):
 def test_request_when_hoard_is_down():
     def refuse(request):
         raise httpx.ConnectError("refused")
+
     with pytest.raises(ToolError, match="isn't reachable"):
         run("GET", "/api/library", transport=httpx.MockTransport(refuse))

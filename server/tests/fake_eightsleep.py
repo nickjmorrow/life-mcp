@@ -1,4 +1,5 @@
 """A fake Eight Sleep API behind httpx.MockTransport, plus a client wired to it."""
+
 import json
 import time
 
@@ -16,8 +17,7 @@ class FakeAPI:
         self.last_params: dict[str, dict] = {}  # "host:/path" → query params of the last call
 
     def handler(self, request: httpx.Request) -> httpx.Response:
-        host = ("auth" if "auth-api" in request.url.host else
-                "app" if "app-api" in request.url.host else "client")
+        host = "auth" if "auth-api" in request.url.host else "app" if "app-api" in request.url.host else "client"
         path = request.url.path.removeprefix("/v1") if host == "client" else request.url.path
         body = json.loads(request.content) if request.content else None
         self.calls.append((request.method, f"{host}:{path}", body))
@@ -38,11 +38,20 @@ class FakeAPI:
 def make_api(tmp_path, fake: FakeAPI, expired: bool = False, mutations: bool = True) -> EightSleep:
     home = tmp_path / ".eight-sleep-mcp"
     home.mkdir(exist_ok=True)
-    (home / "tokens.json").write_text(json.dumps(
-        {"access_token": "OLD", "expires_at": int(time.time()) + (-10 if expired else 3600), "user_id": "U1"}))
-    (home / "config.json").write_text(json.dumps(
-        {"EIGHT_SLEEP_EMAIL": "e", "EIGHT_SLEEP_PASSWORD": "p",
-         "EIGHT_SLEEP_ALLOW_MUTATIONS": "true" if mutations else "false"}))
+    (home / "tokens.json").write_text(
+        json.dumps(
+            {"access_token": "OLD", "expires_at": int(time.time()) + (-10 if expired else 3600), "user_id": "U1"}
+        )
+    )
+    (home / "config.json").write_text(
+        json.dumps(
+            {
+                "EIGHT_SLEEP_EMAIL": "e",
+                "EIGHT_SLEEP_PASSWORD": "p",
+                "EIGHT_SLEEP_ALLOW_MUTATIONS": "true" if mutations else "false",
+            }
+        )
+    )
     constants = tmp_path / "constants.js"
     constants.write_text('export const DEFAULT_CLIENT_ID = "cid";\nexport const DEFAULT_CLIENT_SECRET = "csec";\n')
     return EightSleep(home=home, constants=constants, transport=httpx.MockTransport(fake.handler))

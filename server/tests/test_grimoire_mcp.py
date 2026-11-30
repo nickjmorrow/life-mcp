@@ -32,6 +32,7 @@ def call(name, **kw):
         async with Client(grimoire_mcp.mcp) as client:
             r = await client.call_tool(name, kw)
             return r.content[0].text if r.content else ""
+
     return asyncio.run(go())
 
 
@@ -57,10 +58,13 @@ def test_text_that_looks_like_an_option_is_protected(grim):
 
 def test_edits_are_refused_on_journal_pages(grim):
     grim.rows = [{"kind": "journal"}]
-    for name, kw in (("edit_block", {"block_id": "b1", "text": "x"}), ("delete_block", {"block_id": "b1"}),
-                     ("move_block", {"block_id": "b1", "page": "Other"})):
+    for name, kw in (
+        ("edit_block", {"block_id": "b1", "text": "x"}),
+        ("delete_block", {"block_id": "b1"}),
+        ("move_block", {"block_id": "b1", "page": "Other"}),
+    ):
         assert "journal" in refused(name, **kw)
-    assert all(c[0] == "query" for c in grim.calls)               # nothing was written
+    assert all(c[0] == "query" for c in grim.calls)  # nothing was written
 
 
 def test_edits_go_through_on_ordinary_pages(grim):
@@ -95,13 +99,24 @@ def test_the_flashcard_review_skill_rides_in_cards_next(tmp_path):
     import os
     import subprocess
     import sys
+
     skill = tmp_path / "skills" / "flashcard-review"
     skill.mkdir(parents=True)
-    (skill / "SKILL.md").write_text("---\nname: flashcard-review\ndescription: d\n---\n\n# Flashcard review\n\nSay Yep.\n")
-    code = ("import asyncio, grimoire_mcp; tools = asyncio.run(grimoire_mcp.mcp.list_tools());"
-            " print(next(t.description for t in tools if t.name == 'cards_next'))")
-    out = subprocess.run([sys.executable, "-c", code], cwd=Path(grimoire_mcp.__file__).parent, capture_output=True,
-                         text=True, check=True, env={**os.environ, "LIFE_MCP_PRIVATE": str(tmp_path)}).stdout.strip()
+    (skill / "SKILL.md").write_text(
+        "---\nname: flashcard-review\ndescription: d\n---\n\n# Flashcard review\n\nSay Yep.\n"
+    )
+    code = (
+        "import asyncio, grimoire_mcp; tools = asyncio.run(grimoire_mcp.mcp.list_tools());"
+        " print(next(t.description for t in tools if t.name == 'cards_next'))"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=Path(grimoire_mcp.__file__).parent,
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "LIFE_MCP_PRIVATE": str(tmp_path)},
+    ).stdout.strip()
     assert out.startswith(grimoire_mcp.NEXT_DOC) and out.endswith("Say Yep.")
     assert "Follow his flashcard-review skill" in out and "no need to skill_load" in out
 
@@ -109,6 +124,7 @@ def test_the_flashcard_review_skill_rides_in_cards_next(tmp_path):
 def test_cards_next_logs_the_skill_once_per_chat(grim, monkeypatch):
     import skill_tools
     import usage_log
+
     monkeypatch.setattr(skill_tools, "_logged", {})
     call("cards_next")
     call("cards_next")
@@ -120,7 +136,7 @@ def test_delete_page_is_refused_on_journals_and_goes_through_otherwise(grim):
     grim.rows = [{"kind": "journal"}]
     assert "journal" in refused("delete_page", title="Oct 5th, 2026")
     assert "journal" in refused("delete_page", title="today")
-    assert all(c[0] == "query" for c in grim.calls)               # nothing was deleted
+    assert all(c[0] == "query" for c in grim.calls)  # nothing was deleted
     grim.rows = [{"kind": "page"}]
     call("delete_page", title="Old notes")
     assert ("delete-page", "Old notes") in grim.calls
@@ -128,7 +144,17 @@ def test_delete_page_is_refused_on_journals_and_goes_through_otherwise(grim):
 
 def test_the_server_registers_the_expected_tools():
     names = {t.name for t in asyncio.run(grimoire_mcp.mcp.list_tools())}
-    assert {"get_page", "append", "edit_block", "delete_block", "delete_page", "undo_claude", "cards_next", "cards_review", "query"} <= names
+    assert {
+        "get_page",
+        "append",
+        "edit_block",
+        "delete_block",
+        "delete_page",
+        "undo_claude",
+        "cards_next",
+        "cards_review",
+        "query",
+    } <= names
 
 
 GRIM = shutil.which("grim") or str(Path.home() / ".local/bin/grim")

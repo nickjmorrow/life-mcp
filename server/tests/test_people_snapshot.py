@@ -32,7 +32,8 @@ def test_unreadable_source_keeps_old_copy(helper, tmp_path):
     dest = tmp_path / "dest"
     dest.mkdir()
     (dest / "copy.db").write_bytes(b"old")
-    r = subprocess.run([helper, "--dest", str(dest), "--src", str(tmp_path / "missing.db"), "copy.db"],
-                       capture_output=True, text=True)
+    r = subprocess.run(
+        [helper, "--dest", str(dest), "--src", str(tmp_path / "missing.db"), "copy.db"], capture_output=True, text=True
+    )
     assert r.returncode == 1 and "missing.db" in r.stderr
     assert (dest / "copy.db").read_bytes() == b"old"

@@ -1,4 +1,5 @@
 """Findings from the Eight Sleep review, each pinned by a test."""
+
 import asyncio
 import json
 import os
@@ -24,6 +25,7 @@ def call(tool, **args):
     async def go():
         async with Client(eightsleep_mcp.mcp) as client:
             return (await client.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
@@ -32,6 +34,7 @@ def tokens_path(tmp_path):
 
 
 # 1. Shared token file: locked, atomic, 0600; reuse a token the other server just saved.
+
 
 def test_login_writes_atomically_with_0600_and_releases_lock(tmp_path):
     api = make_api(tmp_path, FakeAPI(), expired=True)
@@ -50,8 +53,9 @@ def test_login_waits_for_the_npm_servers_lock(tmp_path):
 
     def npm_server_finishes():  # the other server logs in, saves a fresh token, releases the lock
         time.sleep(0.3)
-        tokens_path(tmp_path).write_text(json.dumps(
-            {"access_token": "FROM_NPM", "expires_at": int(time.time()) + 3600, "user_id": "U1"}))
+        tokens_path(tmp_path).write_text(
+            json.dumps({"access_token": "FROM_NPM", "expires_at": int(time.time()) + 3600, "user_id": "U1"})
+        )
         lock.unlink()
 
     threading.Thread(target=npm_server_finishes).start()
@@ -61,12 +65,14 @@ def test_login_waits_for_the_npm_servers_lock(tmp_path):
 
 # 2. A 401: first try the token the other server may have saved since.
 
+
 def test_401_uses_newer_saved_token_before_logging_in(tmp_path):
     fake = FakeAPI()
     api = make_api(tmp_path, fake)
     run(api.request("GET", "app", "/v1/users/{uid}/temperature"))  # caches "OLD"
-    tokens_path(tmp_path).write_text(json.dumps(
-        {"access_token": "FROM_NPM", "expires_at": int(time.time()) + 3600, "user_id": "U1"}))
+    tokens_path(tmp_path).write_text(
+        json.dumps({"access_token": "FROM_NPM", "expires_at": int(time.time()) + 3600, "user_id": "U1"})
+    )
     fake.expire_once = True
     run(api.request("GET", "app", "/v1/users/{uid}/temperature"))
     assert fake.logins == 0
@@ -102,10 +108,17 @@ def test_unskip_clears_it(skipped):
 
 # 4. set_bedtime keeps every other schedule.
 
+
 def test_set_bedtime_keeps_other_schedules(tmp_path):
     f = FakeAPI()
-    weekend = {"id": "S2", "enabled": True, "time": "23:30:00", "days": ["saturday", "sunday"], "tags": [],
-               "startSettings": {"bedtime": -80}}
+    weekend = {
+        "id": "S2",
+        "enabled": True,
+        "time": "23:30:00",
+        "days": ["saturday", "sunday"],
+        "tags": [],
+        "startSettings": {"bedtime": -80},
+    }
     f.routes[("GET", "app:/v1/users/U1/temperature")] = (200, TEMP)
     f.routes[("GET", "app:/v1/users/U1/temperature/all")] = (200, {"schedules": [TEMP["currentSchedule"], weekend]})
     eightsleep_mcp._api = make_api(tmp_path, f)
@@ -115,6 +128,7 @@ def test_set_bedtime_keeps_other_schedules(tmp_path):
 
 
 # 5. Shifting the levels says it's every night, and refuses when there are none.
+
 
 def test_shift_levels_is_honest(tmp_path):
     f = FakeAPI()
@@ -138,6 +152,7 @@ def test_shift_levels_without_levels(tmp_path):
 
 # 6. In bed: tomorrow's date included, the device's timezone, "None" means no end.
 
+
 def pod(tmp_path, days, tz="America/New_York"):
     f = FakeAPI()
     f.routes[("GET", "client:/users/U1/current-device")] = (200, {"id": "D1", "side": "solo", "timeZone": tz})
@@ -154,6 +169,7 @@ def test_in_bed_none_string_means_no_end(tmp_path):
 
 def test_in_bed_query_uses_device_tz_and_includes_tomorrow(tmp_path):
     import datetime as dt
+
     f = pod(tmp_path, [])
     call("eight_sleep_pod_status")
     trends = [c for c in f.calls if c[1] == "client:/users/U1/trends"]

@@ -1,4 +1,5 @@
 """Apple TV tools: status, power, apps, playback, remote, typing, volume (via appletv.AppleTV), screenshots (tvscreen)."""
+
 from typing import Annotated, Literal
 
 from fastmcp import FastMCP
@@ -82,9 +83,12 @@ async def tv_previous() -> str:
 
 
 @mcp.tool(annotations=WRITE)
-async def tv_remote(keys: Annotated[list[Literal["up", "down", "left", "right", "select", "menu", "home", "play_pause"]],
-                                    Field(min_length=1, max_length=20,
-                                          description="Remote buttons to press in order (1–20)")]) -> str:
+async def tv_remote(
+    keys: Annotated[
+        list[Literal["up", "down", "left", "right", "select", "menu", "home", "play_pause"]],
+        Field(min_length=1, max_length=20, description="Remote buttons to press in order (1–20)"),
+    ],
+) -> str:
     """Press Apple TV remote buttons, e.g. to move around a menu."""
     await tv().keys(list(keys))
     return f"Pressed {', '.join(keys)}"
@@ -105,8 +109,10 @@ async def tv_volume(
 @mcp.tool(annotations=WRITE)
 async def tv_type(
     text: Annotated[str, Field(max_length=500, description="What to type")],
-    mode: Annotated[Literal["replace", "append", "clear"],
-                    Field(description="replace what's in the field (default), append to it, or clear it")] = "replace",
+    mode: Annotated[
+        Literal["replace", "append", "clear"],
+        Field(description="replace what's in the field (default), append to it, or clear it"),
+    ] = "replace",
 ) -> str:
     """Type into the text field selected on the Apple TV (a search box, a server address). Select the field
     with tv_remote first. Never type passwords: ask Nicholas to type those himself."""

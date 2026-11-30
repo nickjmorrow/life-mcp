@@ -1,4 +1,5 @@
 """Shared pieces for the Hue tool modules: the FastMCP server, the bridge, helpers."""
+
 import asyncio
 import os
 from typing import Annotated, Callable, Literal
@@ -13,8 +14,8 @@ LIGHT_GAP_S = 0.1  # the bridge takes about 10 light commands a second
 mcp = FastMCP(
     "Hue",
     instructions="Controls the Philips Hue lights in Nicholas's home. "
-                 "If you don't know the room, light or scene names, call hue_list_home first. "
-                 "Tools that delete say so: confirm with Nicholas before calling them.",
+    "If you don't know the room, light or scene names, call hue_list_home first. "
+    "Tools that delete say so: confirm with Nicholas before calling them.",
 )
 
 _bridge: Bridge | None = None
@@ -25,8 +26,10 @@ def bridge() -> Bridge:
     if _bridge is None:
         ip, key = os.environ.get("HUE_BRIDGE_IP"), os.environ.get("HUE_APP_KEY")
         if not (ip and key):
-            raise HueError("Hue isn't set up on this Mac: HUE_BRIDGE_IP / HUE_APP_KEY are missing "
-                           "from ~/.zshrc.local. Run pair.py in life-mcp/hue (see its README).")
+            raise HueError(
+                "Hue isn't set up on this Mac: HUE_BRIDGE_IP / HUE_APP_KEY are missing "
+                "from ~/.zshrc.local. Run pair.py in life-mcp/hue (see its README)."
+            )
         _bridge = Bridge(ip, key)
     return _bridge
 
@@ -116,14 +119,36 @@ READ = {"readOnlyHint": True}
 WRITE = {"readOnlyHint": False, "destructiveHint": False}
 DESTROY = {"readOnlyHint": False, "destructiveHint": True}
 
-EFFECTS = ("candle", "fire", "prism", "sparkle", "opal", "glisten", "underwater", "cosmos", "sunbeam",
-           "enchant", "none")
+EFFECTS = (
+    "candle",
+    "fire",
+    "prism",
+    "sparkle",
+    "opal",
+    "glisten",
+    "underwater",
+    "cosmos",
+    "sunbeam",
+    "enchant",
+    "none",
+)
 On = Annotated[bool | None, Field(description="true turns it on, false turns it off")]
 Brightness = Annotated[int | None, Field(ge=0, le=100, description="Percent, 0–100. 0 turns it off.")]
-BrightnessChange = Annotated[int | None, Field(ge=-100, le=100, description="Relative change in percentage points: "
-                                                                            "+20 is 'a bit brighter', -20 'a bit dimmer'")]
-ColorTemp = Annotated[str | None, Field(description="White temperature: 'warm', 'neutral', 'cool', or kelvin 2000–6500")]
-Color = Annotated[str | None, Field(description="red, orange, yellow, green, teal, cyan, blue, purple, "
-                                                "pink, magenta, white, or a hex code like #ff8800")]
+BrightnessChange = Annotated[
+    int | None,
+    Field(
+        ge=-100, le=100, description="Relative change in percentage points: +20 is 'a bit brighter', -20 'a bit dimmer'"
+    ),
+]
+ColorTemp = Annotated[
+    str | None, Field(description="White temperature: 'warm', 'neutral', 'cool', or kelvin 2000–6500")
+]
+Color = Annotated[
+    str | None,
+    Field(
+        description="red, orange, yellow, green, teal, cyan, blue, purple, "
+        "pink, magenta, white, or a hex code like #ff8800"
+    ),
+]
 Effect = Annotated[Literal[EFFECTS] | None, Field(description="A light effect, or 'none' to stop one")]
 FadeSeconds = Annotated[float | None, Field(gt=0, le=21600, description="Make the change over this many seconds")]

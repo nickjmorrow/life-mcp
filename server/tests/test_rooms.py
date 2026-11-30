@@ -2,9 +2,15 @@ import pytest
 
 from rooms import RoomError, Speaker, resolve, room_of, rooms
 
-SPEAKERS = [Speaker("Bedroom", "homepod"), Speaker("Kitchen", "homepod"), Speaker("Office", "homepod"),
-            Speaker("Living Room (2)", "homepod"), Speaker("Living Room (3)", "homepod"),
-            Speaker("Living Room", "tv"), Speaker("TestMac", "mac")]
+SPEAKERS = [
+    Speaker("Bedroom", "homepod"),
+    Speaker("Kitchen", "homepod"),
+    Speaker("Office", "homepod"),
+    Speaker("Living Room (2)", "homepod"),
+    Speaker("Living Room (3)", "homepod"),
+    Speaker("Living Room", "tv"),
+    Speaker("TestMac", "mac"),
+]
 
 
 def names(xs):
@@ -41,8 +47,13 @@ def test_unknown_room():
         resolve("garage", SPEAKERS)
 
 
-MUSIC_LIST = [Speaker("TestMac", "mac"), Speaker("Bedroom", "homepod"), Speaker("Kitchen", "homepod"),
-              Speaker("Living Room", "tv"), Speaker("Office", "homepod")]
+MUSIC_LIST = [
+    Speaker("TestMac", "mac"),
+    Speaker("Bedroom", "homepod"),
+    Speaker("Kitchen", "homepod"),
+    Speaker("Living Room", "tv"),
+    Speaker("Office", "homepod"),
+]
 
 
 def test_room_with_only_a_tv_is_the_tv():
@@ -53,9 +64,15 @@ def test_room_with_only_a_tv_is_the_tv():
 
 def test_duplicate_living_room_prefers_the_homepod_pair():
     # Music lists both the Apple TV and the stereo pair as "Living Room" (seen live).
-    music = [Speaker("TestMac", "mac", "33"), Speaker("Office", "homepod", "101"), Speaker("Living Room", "tv", "100"),
-             Speaker("Bedroom", "homepod", "98"), Speaker("Kitchen", "homepod", "99"),
-             Speaker("Living Room", "homepod", "56945"), Speaker("AirPods Max", "other", "56937")]
+    music = [
+        Speaker("TestMac", "mac", "33"),
+        Speaker("Office", "homepod", "101"),
+        Speaker("Living Room", "tv", "100"),
+        Speaker("Bedroom", "homepod", "98"),
+        Speaker("Kitchen", "homepod", "99"),
+        Speaker("Living Room", "homepod", "56945"),
+        Speaker("AirPods Max", "other", "56937"),
+    ]
     picked = resolve("the living room", music)
     assert [(s.name, s.kind, s.id) for s in picked] == [("Living Room", "homepod", "56945")]
     assert [s.id for s in resolve("living room tv", music)] == ["100"]

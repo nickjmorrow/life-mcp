@@ -18,6 +18,7 @@ def call(tool, **args):
     async def go():
         async with Client(home_mcp.mcp) as c:
             return (await c.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
@@ -37,8 +38,10 @@ def test_get():
     assert "Motion Detected: yes (read-only)" in out and "Current Light Level: 42.5 lux (read-only)" in out
 
 
-@pytest.mark.parametrize("setting,value,expected", [("power", "on", True), ("on", "off", False),
-                                                    ("brightness", "35", 35), ("Brightness", 35, 35)])
+@pytest.mark.parametrize(
+    "setting,value,expected",
+    [("power", "on", True), ("on", "off", False), ("brightness", "35", 35), ("Brightness", 35, 35)],
+)
 def test_set_friendly_names(setting, value, expected):
     fake = setup()
     call("home_set", accessory="bedroom lamp", setting=setting, value=value)
@@ -101,6 +104,7 @@ def test_repeated_setting_names_use_the_service():
 
 def test_token_is_made_once_private_and_sent(tmp_path):
     import stat
+
     path = home_mcp.TOKEN_PATH
     assert not path.exists()
     setup()

@@ -1,4 +1,5 @@
 """Scene tools: turn on, create, change and delete Hue scenes."""
+
 from typing import Annotated
 
 from pydantic import BaseModel, Field
@@ -60,8 +61,9 @@ def scene_action(light: dict, s: LightSetting | None) -> dict:
             raise HueError(f"{name} can't change white temperature.")
         action["color_temperature"] = {"mirek": clamp_mirek(to_mirek(s.color_temp), light)}
     if s.effect and s.effect != "none":
-        action[SCENE_EFFECT_KEY] = {"action": {"effect": s.effect}} if SCENE_EFFECT_KEY == "effects_v2" \
-            else {"effect": s.effect}
+        action[SCENE_EFFECT_KEY] = (
+            {"action": {"effect": s.effect}} if SCENE_EFFECT_KEY == "effects_v2" else {"effect": s.effect}
+        )
     return action
 
 
@@ -90,21 +92,30 @@ def find_scene(home, name: str, room: str | None) -> str:
     if room:
         group_id = group_of(home, room).id
         scenes = {i: s for i, s in scenes.items() if s["group"]["rid"] == group_id}
-    return match(name, {i: s["metadata"]["name"] for i, s in scenes.items()}, "scene",
-                 labels={i: f"{s['metadata']['name']} ({_where(home, s)})" for i, s in scenes.items()})
+    return match(
+        name,
+        {i: s["metadata"]["name"] for i, s in scenes.items()},
+        "scene",
+        labels={i: f"{s['metadata']['name']} ({_where(home, s)})" for i, s in scenes.items()},
+    )
 
 
 SceneName = Annotated[str, Field(description="Scene name, e.g. 'Relax'")]
-Room = Annotated[str | None, Field(description="Room or zone the scene belongs to; needed when rooms share a scene name")]
+Room = Annotated[
+    str | None, Field(description="Room or zone the scene belongs to; needed when rooms share a scene name")
+]
 
 
 @mcp.tool(annotations=WRITE)
 async def activate_scene(
-    name: SceneName, room: Room = None,
+    name: SceneName,
+    room: Room = None,
     dynamic: Annotated[bool, Field(description="Play the scene's colours slowly shifting")] = False,
     speed: Annotated[float | None, Field(ge=0, le=1, description="Dynamic speed, 0 slow – 1 fast")] = None,
     brightness: Annotated[int | None, Field(ge=1, le=100, description="Override the scene's brightness")] = None,
-    fade_seconds: Annotated[float | None, Field(gt=0, le=3600, description="Fade into the scene over this long")] = None,
+    fade_seconds: Annotated[
+        float | None, Field(gt=0, le=3600, description="Fade into the scene over this long")
+    ] = None,
 ) -> str:
     """Turn on a Hue scene, optionally dynamic, dimmer/brighter, or fading in."""
     home = await bridge().home()
@@ -118,9 +129,15 @@ async def activate_scene(
     if fade_seconds:
         recall["duration"] = int(fade_seconds * 1000)
     await bridge().put("scene", scene_id, {"recall": recall})
-    extras = [x for x in ("dynamic" if dynamic else None,
-                          f"{brightness}%" if brightness is not None else None,
-                          f"over {fade_seconds:g} s" if fade_seconds else None) if x]
+    extras = [
+        x
+        for x in (
+            "dynamic" if dynamic else None,
+            f"{brightness}%" if brightness is not None else None,
+            f"over {fade_seconds:g} s" if fade_seconds else None,
+        )
+        if x
+    ]
     return f"{scene['metadata']['name']} is on in {_where(home, scene)}" + (f" ({', '.join(extras)})" if extras else "")
 
 
@@ -128,8 +145,13 @@ async def activate_scene(
 async def create_scene(
     name: SceneName,
     room: Annotated[str, Field(description="Room or zone the scene is for")],
-    lights: Annotated[list[LightSetting] | None, Field(description="How each light should look. Omit to save the "
-                                                                   "room exactly as it is now. Lights not listed are off.")] = None,
+    lights: Annotated[
+        list[LightSetting] | None,
+        Field(
+            description="How each light should look. Omit to save the "
+            "room exactly as it is now. Lights not listed are off."
+        ),
+    ] = None,
 ) -> str:
     """Create a new scene for a room: from how the lights are right now, or described light by light."""
     name = _check_name(name)
@@ -139,17 +161,27 @@ async def create_scene(
         if s["group"]["rid"] == group.id and normalize(s["metadata"]["name"]) == normalize(name):
             raise HueError(f"{group.name} already has a scene called '{s['metadata']['name']}'. Use update_scene.")
     actions = build_actions(home, group, lights)
-    await bridge().post("scene", {"type": "scene", "metadata": {"name": name},
-                                  "group": {"rid": group.id, "rtype": group.kind}, "actions": actions})
+    await bridge().post(
+        "scene",
+        {
+            "type": "scene",
+            "metadata": {"name": name},
+            "group": {"rid": group.id, "rtype": group.kind},
+            "actions": actions,
+        },
+    )
     how = "saved as they are now" if lights is None else "as described"
     return f"Created scene '{name}' in {group.name} ({len(actions)} lights, {how})"
 
 
 @mcp.tool(annotations=WRITE)
 async def update_scene(
-    name: SceneName, room: Room = None,
+    name: SceneName,
+    room: Room = None,
     new_name: Annotated[str | None, Field(description="Rename the scene")] = None,
-    lights: Annotated[list[LightSetting] | None, Field(description="Replace its light settings; lights not listed are off")] = None,
+    lights: Annotated[
+        list[LightSetting] | None, Field(description="Replace its light settings; lights not listed are off")
+    ] = None,
     save_current: Annotated[bool, Field(description="Replace its light settings with how the room looks now")] = False,
 ) -> str:
     """Rename a scene or change how it looks."""

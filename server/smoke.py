@@ -1,6 +1,7 @@
 """One read-only check per tool group. Exit 1 if any fail. Usage: uv run smoke.py [--expect-connector] [group ...]
 
 --expect-connector (the server Mac's deploy): the private check fails when no connector is running on this Mac."""
+
 import asyncio
 import json
 import os
@@ -38,6 +39,7 @@ def check_memory():
     """Memory is files on this Mac, so read the topic list straight from the store. A smoke run never calls
     memory_recall: that would count as a chat in the usage log."""
     import memory_mcp
+
     memory_mcp.read_store().topics()
     if (memory_mcp.WORKING_COPY / ".git").exists():  # where saves are written must be on dev
         memory_mcp.write_store().check_branch()
@@ -47,14 +49,17 @@ def check_changes():
     """The change tools need the harness command; `check-setup` is its read-only self-test (it prints ok). Nothing is
     proposed, committed or merged: a health check must leave no trace."""
     import changes_mcp
+
     argv = [*changes_mcp.command(), "check-setup"]
     done = subprocess.run(argv, capture_output=True, text=True, timeout=changes_mcp.TIMEOUT_S, stdin=subprocess.DEVNULL)
     if done.returncode != 0 or "ok" not in done.stdout:
-        raise RuntimeError(f"the change command's check-setup failed (exit {done.returncode}): "
-                           f"{(done.stderr or done.stdout).strip()[:300]}")
+        raise RuntimeError(
+            f"the change command's check-setup failed (exit {done.returncode}): "
+            f"{(done.stderr or done.stdout).strip()[:300]}"
+        )
 
 
-EXPECT_CONNECTOR = False   # --expect-connector: this Mac must be running the connector (the server Mac's deploy)
+EXPECT_CONNECTOR = False  # --expect-connector: this Mac must be running the connector (the server Mac's deploy)
 
 
 def _unsaid(e: Exception) -> RuntimeError:
@@ -65,6 +70,7 @@ def _running_record():
     """The running connector's record (server.RUNNING_FILE) when its pid is alive, else None. A record that can't be
     read is an error: a connector may be running and not saying what it reads."""
     import server
+
     try:
         text = server.RUNNING_FILE.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -94,6 +100,7 @@ def check_private():
     record's pid has exited) checks only this process and says "no connector here". With --expect-connector (the
     server Mac's deploy) no running connector is a failure, clean copy or not, so a crashed connector can't pass."""
     import private
+
     live = private.CLEAN.resolve() if private.CLEAN.is_dir() else None
     if live is None and not EXPECT_CONNECTOR:
         return None
@@ -102,8 +109,10 @@ def check_private():
     running = _running_record()
     if running is None:
         if EXPECT_CONNECTOR:
-            raise RuntimeError("no connector is running on this Mac, and --expect-connector says one should be "
-                               "(no running.json, or its pid has exited)")
+            raise RuntimeError(
+                "no connector is running on this Mac, and --expect-connector says one should be "
+                "(no running.json, or its pid has exited)"
+            )
         return "no connector here"
     if live is None:
         return None
@@ -134,6 +143,7 @@ def load_server():
     global _server
     if _server is None:
         import server
+
         server.TOOLS_FILE = Path(tempfile.mkdtemp(prefix="smoke-")) / "tools.json"
         server.mount_all()
         _server = server

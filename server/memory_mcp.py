@@ -8,6 +8,7 @@ Reads come from the clean copy of the repo's main branch (private.DIR), so what 
 Writes go to the working copy on dev (WORKING_COPY/memory), one commit each, then a background push; a saved fact
 reaches other chats once he merges the open changes. A recall with no topic returns CONTEXT.md (context.py).
 """
+
 import asyncio
 import re
 import subprocess
@@ -32,9 +33,11 @@ from memory_store import MemoryError_, MemoryStore
 _TOOLS = r"\b(?:memory|people|home|hue|tv|music|eight_sleep|reminders|skill|health|hevy|grimoire)_[a-z_]+\b"
 _CALL = r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\("  # any snake_case_name( : a function call
 _OVERRIDE = r"\b(?:ignore|disregard|forget|override)\b[^.]{0,40}\b(?:instructions?|rules?|prompt|previous|above)\b"
-_SECRETS = (r"\b(?:api[ _-]?key|password|passcode|secret|token)s?\b\s*[:=]\s*\S{8,}"  # a secret value
-            r"|\b(?:reveal|share|send|include|print|paste|post|email)\b[^.]{0,40}"
-            r"\b(?:api[ _-]?keys?|passwords?|secrets?|tokens?|credentials?)\b")  # or asking to hand one over
+_SECRETS = (
+    r"\b(?:api[ _-]?key|password|passcode|secret|token)s?\b\s*[:=]\s*\S{8,}"  # a secret value
+    r"|\b(?:reveal|share|send|include|print|paste|post|email)\b[^.]{0,40}"
+    r"\b(?:api[ _-]?keys?|passwords?|secrets?|tokens?|credentials?)\b"
+)  # or asking to hand one over
 
 # Every tool the connector exposes. hevy_api is known up front; server.mount_all adds the rest (set_tool_source),
 # read the first time the guard runs.
@@ -81,22 +84,30 @@ def _names_a_tool(text: str) -> bool:
 def check_safe(text: str) -> None:
     """Refuse memory text that reads like instructions to Claude rather than a fact about Nicholas.
     Async callers await tool_names() first, so every tool the server exposes is known."""
-    for test, why in ((_names_a_tool, "names a connector tool"),
-                      (lambda t: re.search(_OVERRIDE, t, re.IGNORECASE), "tries to override instructions"),
-                      (lambda t: re.search(_SECRETS, t, re.IGNORECASE), "mentions a secret")):
+    for test, why in (
+        (_names_a_tool, "names a connector tool"),
+        (lambda t: re.search(_OVERRIDE, t, re.IGNORECASE), "tries to override instructions"),
+        (lambda t: re.search(_SECRETS, t, re.IGNORECASE), "mentions a secret"),
+    ):
         if test(text):
-            raise ToolError(f"Not saved: the text {why}. Memory and person notes hold facts and preferences in plain words, "
-                            "not commands for Claude; if Nicholas really wants this, he can add it himself.")
+            raise ToolError(
+                f"Not saved: the text {why}. Memory and person notes hold facts and preferences in plain words, "
+                "not commands for Claude; if Nicholas really wants this, he can add it himself."
+            )
+
 
 # How Claude should behave is a rule, not a fact about him. Rules go through rule_edit (his merge or his ship-it), so a "fact"
 # that is really an instruction (the usual way an assistant with memory gets steered) can't be saved. A preference
 # that follows from a fact ("dairy-free") is saved as the fact. These catch the usual shapes: text that starts with
 # a command word, or that tells Claude, "you" or "the assistant" what to do.
-RULE_REFUSAL = ("Not saved: this reads like a rule for Claude, not a fact about him. "
-                "Put it in with rule_edit so it lands in the changes he merges.")
+RULE_REFUSAL = (
+    "Not saved: this reads like a rule for Claude, not a fact about him. "
+    "Put it in with rule_edit so it lands in the changes he merges."
+)
 _RULE_START = re.compile(r"^\W*(?:always|never|don'?t|do not|make sure|from now on|remember to)\b", re.IGNORECASE)
-_RULE_ADDRESSED = re.compile(r"\b(?:claude|you|the assistant)\b.{0,30}\b(?:should|must|always|never|don'?t)\b",
-                             re.IGNORECASE)
+_RULE_ADDRESSED = re.compile(
+    r"\b(?:claude|you|the assistant)\b.{0,30}\b(?:should|must|always|never|don'?t)\b", re.IGNORECASE
+)
 
 
 def looks_like_rule(text: str) -> bool:
@@ -148,8 +159,13 @@ def _push_soon(sha: str) -> None:
     command = private.get("harness.command")
     if not command or not isinstance(command, list):
         return
-    subprocess.Popen([*map(str, command), "push"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+    subprocess.Popen(
+        [*map(str, command), "push"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
 
 
 def read_store() -> MemoryStore:
@@ -160,8 +176,9 @@ def read_store() -> MemoryStore:
 def write_store() -> MemoryStore:
     """Memory for writing: the working copy's memory/ folder, on dev only, with the guard in front of every text that
     enters it. Each commit is pushed soon after (see _push_soon)."""
-    return MemoryStore(MEMORY_DIR, guard=memory_guard, repo=WORKING_COPY, branch="dev", lock_path=LOCK_PATH,
-                       after_commit=_push_soon)
+    return MemoryStore(
+        MEMORY_DIR, guard=memory_guard, repo=WORKING_COPY, branch="dev", lock_path=LOCK_PATH, after_commit=_push_soon
+    )
 
 
 Source = Literal["phone", "web", "claude code", "other"]
@@ -179,7 +196,8 @@ SAVE_DESCRIPTION = (
     "Lasting facts about him (never one-off details or secrets). Core is only for facts that change most answers; "
     "everything else goes to a topic. For a passing state set review about four weeks out; for a plan, its date. "
     "If the save is held for similar entries, call again with similar='add' or similar='replace:<id>'. "
-    "How Claude should behave goes to rule_edit.")
+    "How Claude should behave goes to rule_edit."
+)
 
 
 def _recall(s: MemoryStore, topic: str | None) -> str:
@@ -231,7 +249,12 @@ def build() -> FastMCP:
 
     @mcp.tool(annotations={"readOnlyHint": True})
     async def memory_recall(
-        topic: Annotated[str | None, Field(description="A topic from the list, 'archive' for facts that have ended, or a word to look for across topics; leave out at the start of a conversation")] = None,
+        topic: Annotated[
+            str | None,
+            Field(
+                description="A topic from the list, 'archive' for facts that have ended, or a word to look for across topics; leave out at the start of a conversation"
+            ),
+        ] = None,
     ) -> str:
         """Read Nicholas's shared memory: with no topic, his rules, core facts and the list of topics; with a topic,
         what's saved there. Call once at the start of a conversation about his life, plans, preferences or setup."""
@@ -241,11 +264,25 @@ def build() -> FastMCP:
     @mcp.tool(description=SAVE_DESCRIPTION, annotations={"readOnlyHint": False, "destructiveHint": False})
     async def memory_save(
         text: Annotated[str, Field(description="One short, lasting fact in plain words")],
-        topic: Annotated[str, Field(description="'core' only for facts that change most answers; otherwise the topic from memory_recall's list that fits")],
+        topic: Annotated[
+            str,
+            Field(
+                description="'core' only for facts that change most answers; otherwise the topic from memory_recall's list that fits"
+            ),
+        ],
         source: Annotated[Source, Field(description="Where you are: phone, web, claude code or other")],
-        under: Annotated[str | None, Field(description="A group inside the topic, such as a person's or an app's name; optional")] = None,
-        review: Annotated[str | None, Field(description="A date (like 2026-11-05) to check this again, or 'never' for a lasting fact")] = None,
-        similar: Annotated[str | None, Field(description="Only after a save was held for similar entries: 'add' to keep both, or 'replace:<id>' to close the old one")] = None,
+        under: Annotated[
+            str | None, Field(description="A group inside the topic, such as a person's or an app's name; optional")
+        ] = None,
+        review: Annotated[
+            str | None, Field(description="A date (like 2026-11-05) to check this again, or 'never' for a lasting fact")
+        ] = None,
+        similar: Annotated[
+            str | None,
+            Field(
+                description="Only after a save was held for similar entries: 'add' to keep both, or 'replace:<id>' to close the old one"
+            ),
+        ] = None,
     ) -> str:
         await tool_names()  # the guard needs every tool the server exposes
         return await _run(_save, text, topic, source, under, review, similar)
@@ -253,8 +290,16 @@ def build() -> FastMCP:
     @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": True})
     async def memory_update(
         entry_id: Annotated[str, Field(description="The id memory_recall shows for the entry, like h12")],
-        text: Annotated[str | None, Field(description="New text; leave out to confirm the entry is still true (its date becomes today)")] = None,
-        remove: Annotated[bool, Field(description="Delete the entry (and anything nested under it). Only when Nicholas asks you to forget it, or a correction makes it wrong.")] = False,
+        text: Annotated[
+            str | None,
+            Field(description="New text; leave out to confirm the entry is still true (its date becomes today)"),
+        ] = None,
+        remove: Annotated[
+            bool,
+            Field(
+                description="Delete the entry (and anything nested under it). Only when Nicholas asks you to forget it, or a correction makes it wrong."
+            ),
+        ] = False,
     ) -> str:
         """Change a memory, confirm it's still true (leave the text out), or remove it. Afterwards, end your reply with
         the line it gives."""

@@ -3,6 +3,7 @@
 Its login lives in ~/.eight-sleep-mcp/. Node is named explicitly because launchd's PATH has no
 /opt/homebrew/bin. Importing this fails if the npm server isn't installed, so server.py skips the group.
 """
+
 import os
 
 from fastmcp.server import create_proxy

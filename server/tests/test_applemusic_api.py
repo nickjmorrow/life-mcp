@@ -15,8 +15,9 @@ from applemusic_api import AppleMusic, AppleMusicError
 @pytest.fixture
 def key(tmp_path):
     k = ec.generate_private_key(ec.SECP256R1())
-    pem = k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                          serialization.NoEncryption()).decode()
+    pem = k.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
     path = tmp_path / "key.p8"
     path.write_text(pem)
     return path, k.public_key()
@@ -26,8 +27,12 @@ def client(tmp_path, key, handler, signed_in=True):
     token_file = tmp_path / "am.json"
     if signed_in:
         am.save_user_token("user-token-123456789012345", token_file)
-    return AppleMusic(transport=httpx.MockTransport(handler), token_file=token_file, key_file=key[0],
-                      env={"APPLE_MUSIC_TEAM_ID": "TEAM123456", "APPLE_MUSIC_KEY_ID": "KEY123"})
+    return AppleMusic(
+        transport=httpx.MockTransport(handler),
+        token_file=token_file,
+        key_file=key[0],
+        env={"APPLE_MUSIC_TEAM_ID": "TEAM123456", "APPLE_MUSIC_KEY_ID": "KEY123"},
+    )
 
 
 def sf_or(handler):
@@ -35,6 +40,7 @@ def sf_or(handler):
         if req.url.path == "/v1/me/storefront":
             return httpx.Response(200, json={"data": [{"id": "us"}]})
         return handler(req)
+
     return h
 
 
@@ -68,15 +74,44 @@ def test_headers_and_search(tmp_path, key):
 
     def h(req):
         seen.append(req)
-        return httpx.Response(200, json={"results": {"songs": {"data": [
-            {"id": "1440", "type": "songs", "attributes": {"name": "Idioteque", "artistName": "Radiohead",
-             "albumName": "Kid A", "releaseDate": "2000-10-02", "genreNames": ["Alternative"],
-             "url": "https://music.apple.com/us/song/1440"}}]}}})
+        return httpx.Response(
+            200,
+            json={
+                "results": {
+                    "songs": {
+                        "data": [
+                            {
+                                "id": "1440",
+                                "type": "songs",
+                                "attributes": {
+                                    "name": "Idioteque",
+                                    "artistName": "Radiohead",
+                                    "albumName": "Kid A",
+                                    "releaseDate": "2000-10-02",
+                                    "genreNames": ["Alternative"],
+                                    "url": "https://music.apple.com/us/song/1440",
+                                },
+                            }
+                        ]
+                    }
+                }
+            },
+        )
+
     c = client(tmp_path, key, sf_or(h))
     res = asyncio.run(c.search("idioteque", ["songs", "albums"]))
-    assert res["songs"] == [{"id": "1440", "type": "songs", "name": "Idioteque", "artist": "Radiohead",
-                             "album": "Kid A", "year": "2000", "genre": "Alternative",
-                             "url": "https://music.apple.com/us/song/1440"}]
+    assert res["songs"] == [
+        {
+            "id": "1440",
+            "type": "songs",
+            "name": "Idioteque",
+            "artist": "Radiohead",
+            "album": "Kid A",
+            "year": "2000",
+            "genre": "Alternative",
+            "url": "https://music.apple.com/us/song/1440",
+        }
+    ]
     assert res["albums"] == []
     req = seen[0]
     assert req.url.path == "/v1/catalog/us/search"
@@ -92,13 +127,32 @@ def test_errors_in_plain_words(tmp_path, key):
 
 
 def test_recommendations_grouped(tmp_path, key):
-    body = {"data": [{"attributes": {"title": {"stringForDisplay": "Made for You"}},
-                      "relationships": {"contents": {"data": [
-                          {"id": "pl.1", "type": "playlists", "attributes": {"name": "Chill Mix", "curatorName": "Apple Music"}}]}}},
-                     {"attributes": {"title": {"stringForDisplay": "Empty"}}, "relationships": {"contents": {"data": []}}}]}
+    body = {
+        "data": [
+            {
+                "attributes": {"title": {"stringForDisplay": "Made for You"}},
+                "relationships": {
+                    "contents": {
+                        "data": [
+                            {
+                                "id": "pl.1",
+                                "type": "playlists",
+                                "attributes": {"name": "Chill Mix", "curatorName": "Apple Music"},
+                            }
+                        ]
+                    }
+                },
+            },
+            {"attributes": {"title": {"stringForDisplay": "Empty"}}, "relationships": {"contents": {"data": []}}},
+        ]
+    }
     c = client(tmp_path, key, lambda r: httpx.Response(200, json=body))
     assert asyncio.run(c.recommendations()) == [
-        {"title": "Made for You", "items": [{"id": "pl.1", "type": "playlists", "name": "Chill Mix", "curator": "Apple Music"}]}]
+        {
+            "title": "Made for You",
+            "items": [{"id": "pl.1", "type": "playlists", "name": "Chill Mix", "curator": "Apple Music"}],
+        }
+    ]
 
 
 def test_recently_played_pages(tmp_path, key):
@@ -107,8 +161,10 @@ def test_recently_played_pages(tmp_path, key):
     def h(req):
         offsets.append(int(req.url.params["offset"]))
         n = 30 if offsets[-1] == 0 else 5
-        return httpx.Response(200, json={"data": [{"id": str(i), "type": "songs", "attributes": {"name": f"s{i}"}}
-                                                  for i in range(n)]})
+        return httpx.Response(
+            200, json={"data": [{"id": str(i), "type": "songs", "attributes": {"name": f"s{i}"}} for i in range(n)]}
+        )
+
     c = client(tmp_path, key, h)
     assert len(asyncio.run(c.recently_played(50))) == 35
     assert offsets == [0, 30]
@@ -120,8 +176,11 @@ def test_writes(tmp_path, key):
     def h(req):
         seen.append((req.method, req.url.path, dict(req.url.params), json.loads(req.content) if req.content else None))
         if req.method == "POST" and req.url.path == "/v1/me/library/playlists":
-            return httpx.Response(201, json={"data": [{"id": "p.9", "type": "library-playlists", "attributes": {"name": "new"}}]})
+            return httpx.Response(
+                201, json={"data": [{"id": "p.9", "type": "library-playlists", "attributes": {"name": "new"}}]}
+            )
         return httpx.Response(202 if req.method == "POST" else 204)
+
     c = client(tmp_path, key, h)
     asyncio.run(c.add_to_library(songs=["1", "2"], albums=["9"]))
     asyncio.run(c.add_to_playlist("p.9", ["1"]))
@@ -149,6 +208,7 @@ def test_clearing_unset_rating_is_fine_and_rating_reads(tmp_path, key):
         if "1" in req.url.path.rsplit("/", 1)[-1]:
             return httpx.Response(200, json={"data": [{"attributes": {"value": -1}}]})
         return httpx.Response(404)
+
     c = client(tmp_path, key, h)
     asyncio.run(c.rate("5", None))
     assert asyncio.run(c.rating("1")) == -1
@@ -166,6 +226,7 @@ def test_catalog_works_before_sign_in(tmp_path, key):
     def h(req):
         seen.append(req)
         return httpx.Response(200, json={"results": {}})
+
     c = client(tmp_path, key, h, signed_in=False)
     asyncio.run(c.search("x", ["songs"]))
     assert seen[0].url.path == "/v1/catalog/us/search" and "Music-User-Token" not in seen[0].headers
@@ -181,6 +242,7 @@ def test_401_names_this_mac(tmp_path, key, monkeypatch):
 def test_sign_in_port_default_and_override(monkeypatch):
     import importlib
     import applemusic_signin
+
     monkeypatch.delenv("APPLEMUSIC_SIGNIN_PORT", raising=False)
     assert importlib.reload(applemusic_signin).PORT == 8770
     monkeypatch.setenv("APPLEMUSIC_SIGNIN_PORT", "8799")

@@ -5,6 +5,7 @@ a working copy whose files may hold changes nobody approved). run.sh sets LIFE_M
 copy after loading ~/.zshrc.local (private-env.sh), so nothing there can move it. Missing file or key = the default, so
 the code runs (and its tests pass) without it.
 """
+
 import os
 import tomllib
 from pathlib import Path

@@ -6,6 +6,7 @@ is the one thing it always reads before calling the tool, so a tool-bound skill 
 startup: a change to the skill needs a connector restart). The skill's own folder still serves its other files
 through skill_file.
 """
+
 from __future__ import annotations
 
 import re
@@ -33,8 +34,10 @@ def describe(doc: str, name: str, text: str | None = None) -> str:
     text = body(name) if text is None else text
     if not text:
         return doc
-    return (f"{doc.strip()}\n\nFollow his {name} skill, included here in full (no need to skill_load it; its other "
-            f"files come from skill_file with skill '{name}'):\n\n{text}")
+    return (
+        f"{doc.strip()}\n\nFollow his {name} skill, included here in full (no need to skill_load it; its other "
+        f"files come from skill_file with skill '{name}'):\n\n{text}"
+    )
 
 
 def used(name: str) -> None:

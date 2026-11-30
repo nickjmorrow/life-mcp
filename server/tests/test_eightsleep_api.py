@@ -27,8 +27,13 @@ def test_expired_token_logs_in_and_saves(tmp_path):
     saved = json.loads((tmp_path / ".eight-sleep-mcp" / "tokens.json").read_text())
     assert saved["access_token"] == "NEW1" and saved["user_id"] == "U1" and saved["expires_at"] > 0
     login = [c for c in fake.calls if c[1].startswith("auth:")][0][2]
-    assert login == {"client_id": "cid", "client_secret": "csec", "grant_type": "password",
-                     "username": "e", "password": "p"}
+    assert login == {
+        "client_id": "cid",
+        "client_secret": "csec",
+        "grant_type": "password",
+        "username": "e",
+        "password": "p",
+    }
 
 
 def test_401_relogs_once_and_saves(tmp_path):
@@ -56,8 +61,14 @@ def test_subscription_message(tmp_path):
 def test_allow_404(tmp_path):
     fake = FakeAPI()
     fake.routes[("GET", "app:/v1/users/U1/temperature/nap-mode/status")] = (404, {"message": "none"})
-    assert run(make_api(tmp_path, fake).request("GET", "app", "/v1/users/{uid}/temperature/nap-mode/status",
-                                                allow_404=True)) is None
+    assert (
+        run(
+            make_api(tmp_path, fake).request(
+                "GET", "app", "/v1/users/{uid}/temperature/nap-mode/status", allow_404=True
+            )
+        )
+        is None
+    )
 
 
 def test_mutation_gate(tmp_path):

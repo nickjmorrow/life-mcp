@@ -1,4 +1,5 @@
 """The single-user lock: only the configured GitHub account, and nobody when none is configured."""
+
 from types import SimpleNamespace
 
 import pytest

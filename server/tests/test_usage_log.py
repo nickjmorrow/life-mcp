@@ -39,6 +39,7 @@ def test_skill_tools_are_logged(tmp_path, monkeypatch):
             await c.call_tool("skill_load", {"name": "hevy"})
             await c.call_tool("skill_file", {"name": "hevy", "path": "references/api.md"})
             await c.call_tool("skill_list", {})
+
     asyncio.run(go())
     tools = [json.loads(l)["tool"] for l in log.read_text().splitlines()]
     assert tools == ["skill_load", "skill_file"]

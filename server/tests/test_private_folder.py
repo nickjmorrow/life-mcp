@@ -1,5 +1,6 @@
 """Which private folder the connector reads: the clean copy of the harness's main whenever the Mac has one, and nothing in
 ~/.zshrc.local can point it elsewhere. Every path here is a temp folder standing in for the home folder."""
+
 import os
 import subprocess
 import sys
@@ -24,8 +25,14 @@ def private_dir(home, env_value=None):
     env["HOME"] = str(home)
     if env_value is not None:
         env["LIFE_MCP_PRIVATE"] = env_value
-    done = subprocess.run([sys.executable, "-c", "import private; print(private.DIR)"], cwd=SERVER, env=env,
-                          capture_output=True, text=True, check=True)
+    done = subprocess.run(
+        [sys.executable, "-c", "import private; print(private.DIR)"],
+        cwd=SERVER,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return Path(done.stdout.strip())
 
 
@@ -47,8 +54,13 @@ def sourced(home, script="private-env.sh"):
     """LIFE_MCP_PRIVATE after the launcher's own steps: ~/.zshrc.local, then private-env.sh."""
     env = {k: v for k, v in os.environ.items() if k != "LIFE_MCP_PRIVATE"}
     env["HOME"] = str(home)
-    done = subprocess.run(["/bin/zsh", "-fc", f'source ~/.zshrc.local; cd {SERVER}; source ./{script}; '
-                           'print -r -- "$LIFE_MCP_PRIVATE"'], env=env, capture_output=True, text=True, check=True)
+    done = subprocess.run(
+        ["/bin/zsh", "-fc", f'source ~/.zshrc.local; cd {SERVER}; source ./{script}; print -r -- "$LIFE_MCP_PRIVATE"'],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return done.stdout.rstrip("\n")
 
 
@@ -68,4 +80,4 @@ def test_each_launcher_sources_private_env_after_zshrc_local_and_before_it_start
     env = next(i for i, line in enumerate(lines) if line.startswith("source ./private-env.sh"))
     start = next(i for i, line in enumerate(lines) if line.startswith("exec "))
     assert rc < env < start
-    assert not any("LIFE_MCP_PRIVATE" in line for line in lines[env + 1:])
+    assert not any("LIFE_MCP_PRIVATE" in line for line in lines[env + 1 :])

@@ -7,6 +7,7 @@ Endpoints (the Eight Sleep app's own API, found by watching the app; no public d
 for alarms, temperature/levels, bedtime, naps, sounds and priming, client-api.8slp.net/v1 for the device
 and trends, auth-api.8slp.net/v1/tokens for the password login. {uid} in a path is the signed-in user.
 """
+
 import asyncio
 import json
 import os
@@ -38,8 +39,9 @@ class EightSleepError(ToolError):
 
 
 class EightSleep:
-    def __init__(self, home: Path = HOME, constants: Path = NPM_CONSTANTS,
-                 transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(
+        self, home: Path = HOME, constants: Path = NPM_CONSTANTS, transport: httpx.AsyncBaseTransport | None = None
+    ):
         self.home, self.constants = home, constants
         self._http = httpx.AsyncClient(timeout=TIMEOUT_S, transport=transport)
         self._token: dict | None = None
@@ -56,8 +58,9 @@ class EightSleep:
 
     def require_mutations(self) -> None:
         if not self.mutations_allowed:
-            raise EightSleepError("Changing the bed is switched off "
-                                  "(EIGHT_SLEEP_ALLOW_MUTATIONS in ~/.eight-sleep-mcp/config.json).")
+            raise EightSleepError(
+                "Changing the bed is switched off (EIGHT_SLEEP_ALLOW_MUTATIONS in ~/.eight-sleep-mcp/config.json)."
+            )
 
     def _saved_token(self) -> dict | None:
         try:
@@ -68,32 +71,47 @@ class EightSleep:
     def _client_credentials(self) -> tuple[str, str]:
         try:
             text = self.constants.read_text()
-            return (re.search(r'DEFAULT_CLIENT_ID = "([^"]+)"', text)[1],
-                    re.search(r'DEFAULT_CLIENT_SECRET = "([^"]+)"', text)[1])
+            return (
+                re.search(r'DEFAULT_CLIENT_ID = "([^"]+)"', text)[1],
+                re.search(r'DEFAULT_CLIENT_SECRET = "([^"]+)"', text)[1],
+            )
         except (OSError, TypeError):
-            raise EightSleepError("Can't find the Eight Sleep app credentials in the npm package "
-                                  "(eight-sleep-mcp-unofficial). Is it still installed?")
+            raise EightSleepError(
+                "Can't find the Eight Sleep app credentials in the npm package "
+                "(eight-sleep-mcp-unofficial). Is it still installed?"
+            )
 
     async def _login(self) -> dict:
         cfg = self._config()
         email, password = cfg.get("EIGHT_SLEEP_EMAIL"), cfg.get("EIGHT_SLEEP_PASSWORD")
         if not (email and password):
-            raise EightSleepError("The Eight Sleep login isn't set up: ~/.eight-sleep-mcp/config.json "
-                                  "needs EIGHT_SLEEP_EMAIL and EIGHT_SLEEP_PASSWORD.")
+            raise EightSleepError(
+                "The Eight Sleep login isn't set up: ~/.eight-sleep-mcp/config.json "
+                "needs EIGHT_SLEEP_EMAIL and EIGHT_SLEEP_PASSWORD."
+            )
         client_id, client_secret = self._client_credentials()
         try:
-            r = await self._http.post(AUTH_URL, json={"client_id": client_id, "client_secret": client_secret,
-                                                      "grant_type": "password", "username": email,
-                                                      "password": password})
+            r = await self._http.post(
+                AUTH_URL,
+                json={
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "grant_type": "password",
+                    "username": email,
+                    "password": password,
+                },
+            )
         except httpx.HTTPError:
             raise EightSleepError(f"{MACHINE} can't reach Eight Sleep.")
         if r.status_code != 200:
             raise EightSleepError("The Eight Sleep login failed; check ~/.eight-sleep-mcp/config.json.")
         body = r.json()
         previous = self._saved_token() or {}
-        token = {"access_token": body["access_token"],
-                 "expires_at": int(time.time()) + int(body.get("expires_in") or 3600),
-                 "user_id": body.get("userId") or previous.get("user_id")}
+        token = {
+            "access_token": body["access_token"],
+            "expires_at": int(time.time()) + int(body.get("expires_in") or 3600),
+            "user_id": body.get("userId") or previous.get("user_id"),
+        }
         # Same as the npm server: write a 0600 temp file, then rename over tokens.json.
         path = self.home / "tokens.json"
         tmp = path.with_name(f"tokens.json.tmp-{os.getpid()}")
@@ -130,11 +148,13 @@ class EightSleep:
 
     async def _renew(self, failed_access_token: str | None = None) -> dict:
         """A usable token: the one the other server just saved if it's fresh, else a new login."""
+
         async def inside():
             saved = self._saved_token()
             if _fresh(saved) and saved["access_token"] != failed_access_token:
                 return saved
             return await self._login()
+
         return await self._with_lock(inside)
 
     async def _current_token(self) -> dict:
@@ -147,16 +167,31 @@ class EightSleep:
     async def user_id(self) -> str:
         return (await self._current_token())["user_id"]
 
-    async def request(self, method: str, host: str, path: str, json_body=None, params=None,
-                      headers: dict | None = None, allow_404: bool = False):
+    async def request(
+        self,
+        method: str,
+        host: str,
+        path: str,
+        json_body=None,
+        params=None,
+        headers: dict | None = None,
+        allow_404: bool = False,
+    ):
         token = await self._current_token()
         for attempt in (1, 2):
             url = HOSTS[host] + path.replace("{uid}", token["user_id"])
             try:
                 r = await self._http.request(
-                    method, url, json=json_body, params=params,
-                    headers={"Authorization": f"Bearer {token['access_token']}",
-                             "Accept": "application/json", **(headers or {})})
+                    method,
+                    url,
+                    json=json_body,
+                    params=params,
+                    headers={
+                        "Authorization": f"Bearer {token['access_token']}",
+                        "Accept": "application/json",
+                        **(headers or {}),
+                    },
+                )
             except httpx.HTTPError:
                 raise EightSleepError(f"{MACHINE} can't reach Eight Sleep.")
             if r.status_code == 401 and attempt == 1:

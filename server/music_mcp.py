@@ -1,5 +1,6 @@
 """Music tools: play his Apple Music library in any room (Music.app → AirPlay), and control
 whatever is playing on the HomePods (pyatv), including music started from his phone."""
+
 import asyncio
 from typing import Annotated, Literal
 
@@ -43,8 +44,10 @@ async def _speakers() -> list[Speaker]:
 
 async def _music_speakers() -> list[Speaker]:
     """Speakers as Music can play to them. The living-room pair shows up only as the Apple TV."""
-    return [Speaker(d["name"], MUSIC_KINDS.get(d["kind"].lower(), "other"), d["id"])
-            for d in await music().airplay_devices()]
+    return [
+        Speaker(d["name"], MUSIC_KINDS.get(d["kind"].lower(), "other"), d["id"])
+        for d in await music().airplay_devices()
+    ]
 
 
 def _names(speakers) -> list[str]:
@@ -56,8 +59,10 @@ async def _mac_outputs(states=("playing",)) -> tuple[list[dict], dict]:
     st = await music().state()
     if st.get("state") not in states:
         return [], st
-    outs = [{"id": i, "name": n, "kind": MUSIC_KINDS.get(k.lower(), "other")}
-            for n, i, k in zip(st.get("devices") or [], st.get("device_ids") or [], st.get("device_kinds") or [])]
+    outs = [
+        {"id": i, "name": n, "kind": MUSIC_KINDS.get(k.lower(), "other")}
+        for n, i, k in zip(st.get("devices") or [], st.get("device_ids") or [], st.get("device_kinds") or [])
+    ]
     return [o for o in outs if o["kind"] in ("homepod", "tv")], st
 
 
@@ -84,16 +89,20 @@ async def music_list_speakers() -> str:
     found = await pods().discover()
     outs, _ = await _mac_outputs()
     here = {_key(o["name"], o["kind"]) for o in outs}
-    speakers = sorted(((n, i) for n, i in found.items() if i["kind"] in ("homepod", "tv")),
-                      key=lambda x: (x[1]["kind"] != "homepod", x[0]))
+    speakers = sorted(
+        ((n, i) for n, i in found.items() if i["kind"] in ("homepod", "tv")),
+        key=lambda x: (x[1]["kind"] != "homepod", x[0]),
+    )
     _, _, volumes = await _gather([n for n, _ in speakers], pods().volume)
     lines = []
     for name, info in speakers:
         tv = info["kind"] == "tv"
         vol = volumes.get(name)
-        lines.append(f"{room_of(name) + ' TV' if tv else name} ({'Apple TV' if tv else 'HomePod'}): online"
-                     + (f", volume {vol:g}" if isinstance(vol, (int, float)) else "")
-                     + (f", {HOST} playing here" if _key(name, info["kind"]) in here else ""))
+        lines.append(
+            f"{room_of(name) + ' TV' if tv else name} ({'Apple TV' if tv else 'HomePod'}): online"
+            + (f", volume {vol:g}" if isinstance(vol, (int, float)) else "")
+            + (f", {HOST} playing here" if _key(name, info["kind"]) in here else "")
+        )
     return "\n".join(lines) or "No speakers found on the network."
 
 
@@ -140,7 +149,7 @@ async def _find(what: str, kind: str | None) -> dict:
             raise ToolError(f"No playlist called '{what}'. Playlists: {', '.join(lists[:20])}.")
     hits = await music().search(what, kind if kind in ("album", "artist", "song") else None)
     fields = {"artist": "artist", "album": "album", "song": "name"}
-    for k in ([kind] if kind else ["artist", "album", "song"]):
+    for k in [kind] if kind else ["artist", "album", "song"]:
         match = [h for h in hits if h[fields[k]].lower() == key]
         if match:
             return {"kind": k, "name": match[0][fields[k]]}
@@ -159,15 +168,17 @@ async def music_play(
     what: Annotated[str, Field(description="A playlist, album, artist or song from his library")],
     rooms: Rooms,
     shuffle: Annotated[bool | None, Field(description="Shuffle on/off; omit to leave as is")] = None,
-    kind: Annotated[Literal["playlist", "album", "artist", "song"] | None,
-                    Field(description="Only if the name is ambiguous")] = None,
+    kind: Annotated[
+        Literal["playlist", "album", "artist", "song"] | None, Field(description="Only if the name is ambiguous")
+    ] = None,
 ) -> str:
     """Play something from his Apple Music library in one or more rooms (the server Mac plays it over AirPlay)."""
     speakers = resolve(rooms, await _music_speakers())
     target = await _find(what, kind)
     await music().play(target, [s.id for s in speakers], shuffle)
-    return f"Playing {target['kind']} {target['name']} in {', '.join(_names(speakers))}" + \
-        (", shuffled" if shuffle else "")
+    return f"Playing {target['kind']} {target['name']} in {', '.join(_names(speakers))}" + (
+        ", shuffled" if shuffle else ""
+    )
 
 
 async def _control(action: str, room: str | None, past: str) -> str:
@@ -227,7 +238,9 @@ async def music_previous(room: Room = None) -> str:
 async def music_set_volume(
     room: Annotated[str, Field(description="Room, or 'everywhere'")],
     level: Annotated[int | None, Field(ge=0, le=100, description="Volume 0–100")] = None,
-    change: Annotated[int | None, Field(ge=-100, le=100, description="Relative change, e.g. -10 'a bit quieter'")] = None,
+    change: Annotated[
+        int | None, Field(ge=-100, le=100, description="Relative change, e.g. -10 'a bit quieter'")
+    ] = None,
 ) -> str:
     """Set a room's volume, absolute or relative."""
     if (level is None) == (change is None):
@@ -268,7 +281,9 @@ async def music_set_volume(
     shown = ", ".join(sorted({f"{v:g}" for v in finals})) or "?"
     if len(done) == 1 and not failed:
         return f"{done[0]}: volume {shown}"
-    return f"Volume {shown} in {', '.join(done) or 'nothing'}" + (f" ({', '.join(failed)} didn't respond)" if failed else "")
+    return f"Volume {shown} in {', '.join(done) or 'nothing'}" + (
+        f" ({', '.join(failed)} didn't respond)" if failed else ""
+    )
 
 
 @mcp.tool(annotations=WRITE)

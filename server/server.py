@@ -8,6 +8,7 @@ verification, before any MCP request is handled.
 
 `uv run server.py --stdio` serves the same tools locally with no auth.
 """
+
 import asyncio
 import dataclasses
 import datetime as dt
@@ -64,9 +65,13 @@ class ChatLog(Middleware):
 
 # claude.ai often finds a tool by searching and never calls memory_recall, so it never sees the user's rules and core facts.
 # A tool's description is the one thing it reads before calling the tool, so every tool's description ends with this.
-RECALL_REMINDER = (" If you haven't called memory_recall in this conversation, call it first: it returns the user's rules"
-                   " and core memory.")
-RECALL_EXEMPT = frozenset({"memory_recall", "memory_save", "memory_update"})  # the memory tools are that call or follow it
+RECALL_REMINDER = (
+    " If you haven't called memory_recall in this conversation, call it first: it returns the user's rules"
+    " and core memory."
+)
+RECALL_EXEMPT = frozenset(
+    {"memory_recall", "memory_save", "memory_update"}
+)  # the memory tools are that call or follow it
 
 
 class RecallReminder(Middleware):
@@ -75,9 +80,12 @@ class RecallReminder(Middleware):
 
     async def on_list_tools(self, context: MiddlewareContext, call_next):
         tools = await call_next(context)
-        return [t if t.name in RECALL_EXEMPT
-                else t.model_copy(update={"description": (t.description or "").rstrip() + RECALL_REMINDER})
-                for t in tools]
+        return [
+            t
+            if t.name in RECALL_EXEMPT
+            else t.model_copy(update={"description": (t.description or "").rstrip() + RECALL_REMINDER})
+            for t in tools
+        ]
 
 
 def github_auth() -> GitHubProvider:
@@ -114,15 +122,16 @@ def github_auth() -> GitHubProvider:
 @dataclasses.dataclass(frozen=True)
 class Group:
     """One tool group the connector serves, mounted by mount_all."""
-    label: str                    # its name in the log and in smoke.py
-    module: str                   # what to import
+
+    label: str  # its name in the log and in smoke.py
+    module: str  # what to import
     namespace: str | None = None  # prefix FastMCP adds to tool names; None when the tools are named in full
     # Added to the connector's instructions: text, a function of the module, or None for the module's
     # INSTRUCTIONS (or the mounted server's own instructions).
     instructions: str | Callable[[Any], str] | None = None
     build: Callable[[Any], FastMCP] = lambda m: m.mcp  # the module -> its FastMCP server
-    path: Path | None = None      # a folder to put first on sys.path before importing
-    first: bool = False           # its instructions go at the very start (clients cut long ones)
+    path: Path | None = None  # a folder to put first on sys.path before importing
+    first: bool = False  # its instructions go at the very start (clients cut long ones)
 
 
 GROUPS: tuple[Group, ...] = (
@@ -133,42 +142,82 @@ GROUPS: tuple[Group, ...] = (
     Group("grimoire", "grimoire_mcp", "grimoire", build=lambda m: m.build()),
     # claude.ai only connects on port 443, and Funnel's 443 is this server, so Hue is mounted here too.
     Group("hue", "hue_mcp", "hue", path=Path(__file__).resolve().parent.parent / "hue"),
-    Group("eight_sleep", "eightsleep_proxy",
-          instructions=" The eight_sleep_* tools read sleep data from the Eight Sleep bed and control it."),
-    Group("eight_sleep_extras", "eightsleep_mcp",
-          instructions=" For Eight Sleep, prefer eight_sleep_list_alarms / update_alarm / skip_next_alarm for"
-                       " alarms, and set_sleep_levels / shift_levels for temperature."),
-    Group("reminders", "reminders_mcp", "reminders",
-          instructions=" The reminders_* tools are Nicholas's Apple Reminders."),
-    Group("hevy", "hevy_mcp", "hevy",
-          instructions=" hevy_api calls Hevy's REST API (his workouts and routines) with the key added on"
-                       " the server: never ask for or show the key."),
-    Group("forge", "forge_proxy", "forge",
-          instructions=" The forge_* tools are his workout tracker (exercises, routines, logged workouts, recovery, stats); weights are"
-                       " kg and every change you make is logged as Claude and undone with forge_undo_claude."),
-    Group("ledger", "ledger_proxy",
-          instructions=" The ledger_* tools are his task tracker (issues numbered MOR-n, with a status, priority, labels,"
-                       " a two-week cycle and optional due date or recurrence): his to-dos live there."),
-    Group("hoard", "hoard_mcp", "hoard",
-          instructions=" The hoard_* tools are his movies, shows and games app: the want list lives in its own store"
-                       " (pageIds w-…) and a title gets a Grimoire page once he starts or finishes it."),
-    Group("cauldron", "cauldron_mcp", "cauldron",
-          instructions=" The cauldron_shopping_* tools are his grocery list, in his Cauldron app; it finds each"
-                       " item's aisle itself. The cauldron_recipe_* tools are his recipes, kept in the same app."),
-    Group("music", "music_mcp",
-          instructions=" The music_* tools play his Apple Music library on AirPlay speakers (HomePods, the"
-                       " Apple TV) and control whatever they're playing."),
-    Group("music_library", "music_lib_mcp",
-          instructions=" music_recent/top/taste show what he listens to (\"songs I just skipped\" = music_recent"
-                       " kind=skipped, or last_skipped=N on the favorite and playlist tools); music_set_favorite and"
-                       " the playlist tools change his library; for new music read music_taste, then"
-                       " music_search_catalog / music_artist / music_recommendations."),
+    Group(
+        "eight_sleep",
+        "eightsleep_proxy",
+        instructions=" The eight_sleep_* tools read sleep data from the Eight Sleep bed and control it.",
+    ),
+    Group(
+        "eight_sleep_extras",
+        "eightsleep_mcp",
+        instructions=" For Eight Sleep, prefer eight_sleep_list_alarms / update_alarm / skip_next_alarm for"
+        " alarms, and set_sleep_levels / shift_levels for temperature.",
+    ),
+    Group(
+        "reminders", "reminders_mcp", "reminders", instructions=" The reminders_* tools are Nicholas's Apple Reminders."
+    ),
+    Group(
+        "hevy",
+        "hevy_mcp",
+        "hevy",
+        instructions=" hevy_api calls Hevy's REST API (his workouts and routines) with the key added on"
+        " the server: never ask for or show the key.",
+    ),
+    Group(
+        "forge",
+        "forge_proxy",
+        "forge",
+        instructions=" The forge_* tools are his workout tracker (exercises, routines, logged workouts, recovery, stats); weights are"
+        " kg and every change you make is logged as Claude and undone with forge_undo_claude.",
+    ),
+    Group(
+        "ledger",
+        "ledger_proxy",
+        instructions=" The ledger_* tools are his task tracker (issues numbered MOR-n, with a status, priority, labels,"
+        " a two-week cycle and optional due date or recurrence): his to-dos live there.",
+    ),
+    Group(
+        "hoard",
+        "hoard_mcp",
+        "hoard",
+        instructions=" The hoard_* tools are his movies, shows and games app: the want list lives in its own store"
+        " (pageIds w-…) and a title gets a Grimoire page once he starts or finishes it.",
+    ),
+    Group(
+        "cauldron",
+        "cauldron_mcp",
+        "cauldron",
+        instructions=" The cauldron_shopping_* tools are his grocery list, in his Cauldron app; it finds each"
+        " item's aisle itself. The cauldron_recipe_* tools are his recipes, kept in the same app.",
+    ),
+    Group(
+        "music",
+        "music_mcp",
+        instructions=" The music_* tools play his Apple Music library on AirPlay speakers (HomePods, the"
+        " Apple TV) and control whatever they're playing.",
+    ),
+    Group(
+        "music_library",
+        "music_lib_mcp",
+        instructions=" music_recent/top/taste show what he listens to (\"songs I just skipped\" = music_recent"
+        " kind=skipped, or last_skipped=N on the favorite and playlist tools); music_set_favorite and"
+        " the playlist tools change his library; for new music read music_taste, then"
+        " music_search_catalog / music_artist / music_recommendations.",
+    ),
     Group("tv", "tv_mcp", instructions=" The tv_* tools control the Apple TV (power, apps, playback, remote)."),
-    Group("home", "home_mcp",
-          instructions=" The home_* tools control Apple Home (accessories, scenes, automations, motion)"
-                       " through the Life Home app; HomePods and the Apple TV are music_* and tv_*."),
-    Group("skills", "skills_mcp", build=lambda m: m.build(), first=True,
-          instructions=lambda m: m.instructions(m.load_all(m.SKILLS_DIR))),
+    Group(
+        "home",
+        "home_mcp",
+        instructions=" The home_* tools control Apple Home (accessories, scenes, automations, motion)"
+        " through the Life Home app; HomePods and the Apple TV are music_* and tv_*.",
+    ),
+    Group(
+        "skills",
+        "skills_mcp",
+        build=lambda m: m.build(),
+        first=True,
+        instructions=lambda m: m.instructions(m.load_all(m.SKILLS_DIR)),
+    ),
 )
 
 
@@ -197,8 +246,9 @@ def mount(g: Group, target: FastMCP | None = None) -> bool:
     target.mount(server, namespace=g.namespace)
     text = text.strip()
     if text:
-        target.instructions = (f"{text} {target.instructions or ''}" if g.first
-                               else f"{target.instructions or ''} {text}").strip()
+        target.instructions = (
+            f"{text} {target.instructions or ''}" if g.first else f"{target.instructions or ''} {text}"
+        ).strip()
     return True
 
 
@@ -215,8 +265,12 @@ RUNNING_FILE = Path.home() / "Library" / "Application Support" / "life-mcp" / "r
 def write_running() -> None:
     """Say in RUNNING_FILE which private folder this process reads. A failure is a log line, never a stop."""
     import private
-    record = {"pid": os.getpid(), "private_dir": str(private.DIR),
-              "started_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+
+    record = {
+        "pid": os.getpid(),
+        "private_dir": str(private.DIR),
+        "started_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
     try:
         _write_private(RUNNING_FILE, json.dumps(record) + "\n")
     except Exception as e:
@@ -255,6 +309,7 @@ def tool_list_writer(target: FastMCP) -> FastMCP:
     listing them on a loop of our own (asyncio.run inside mount_all) leaves the proxy failing with "Event loop is closed"
     for as long as the server runs, and drops its tools from every later listing (checked on FastMCP 4.0.10). The write
     is a background task, so a proxy that hangs can't hold up the server starting."""
+
     @asynccontextmanager
     async def lifespan(_server: FastMCP):
         writing = asyncio.create_task(write_tool_list(target))
@@ -263,6 +318,7 @@ def tool_list_writer(target: FastMCP) -> FastMCP:
         finally:
             writing.cancel()
             await asyncio.gather(writing, return_exceptions=True)
+
     return FastMCP("Tool list", lifespan=lifespan)
 
 
@@ -275,8 +331,10 @@ def mount_all(target: FastMCP | None = None, groups: tuple[Group, ...] = GROUPS)
 
     async def names():
         return [t.name for t in await target.list_tools()]
+
     try:
         import memory_mcp
+
         memory_mcp.set_tool_source(names)  # listed on first use, inside the running server
     except Exception as e:
         print(f"Memory guard not given the tool names: {e!r}", file=sys.stderr)

@@ -1,4 +1,5 @@
 """The file-backed memory store: topic files in a local git repo. Every name and fact here is made up."""
+
 import fcntl
 import json
 import os
@@ -45,8 +46,16 @@ TOPICS = {
 }  # home gets the prefix o because health already has h
 
 
-FACTS = ["likes oolong tea", "hikes the ridge trail", "values quiet mornings", "keeps a green bicycle",
-         "grows ferns on the porch", "collects jazz records", "swims before breakfast", "bakes rye bread"]
+FACTS = [
+    "likes oolong tea",
+    "hikes the ridge trail",
+    "values quiet mornings",
+    "keeps a green bicycle",
+    "grows ferns on the porch",
+    "collects jazz records",
+    "swims before breakfast",
+    "bakes rye bread",
+]
 
 
 def make_topic(root: Path, name: str, prefix: str, about: str, body: str = "", reviewed: bool = False) -> Path:
@@ -165,16 +174,23 @@ def test_similar_save_held_until_add_or_replace(tmp_store):
 
 
 def test_replace_inside_a_group_and_from_another_place(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] waters the ferns on Sundays (2026-09-01, phone)
         ## Linear
         - [h2] 'Today' means due today (2026-09-01, phone)
-        """)
+        """,
+    )
     out = tmp_store.save("'Today' means due today or earlier", "health", "web", under="Linear", similar="replace:h2")
     assert out.startswith("Saved [h3]. [h2] is closed and kept in the archive.")
     assert lines_of(tmp_store.root, "health")[1:] == [
-        "", "- [h1] waters the ferns on Sundays (2026-09-01, phone)", "## Linear",
-        f"- [h3] 'Today' means due today or earlier ({NOW}, web)"]
+        "",
+        "- [h1] waters the ferns on Sundays (2026-09-01, phone)",
+        "## Linear",
+        f"- [h3] 'Today' means due today or earlier ({NOW}, web)",
+    ]
     assert "(was h2, archived 2026-10-05: replaced by h3)" in tmp_store.render("archive")
     # the replaced entry can sit in a different topic, even after the place the new one goes
     out = tmp_store.save("waters the ferns and herbs on Sundays", "home", "phone", similar="replace:h1")
@@ -287,8 +303,9 @@ def test_empty_text_refused(tmp_store):
         tmp_store.update("c1", text="  ")
 
 
-@pytest.mark.parametrize("source", ["", "phone, web", "(phone)", "phone)", "x" * 41,
-                                    "review 2026-11-05", "review never"])
+@pytest.mark.parametrize(
+    "source", ["", "phone, web", "(phone)", "phone)", "x" * 41, "review 2026-11-05", "review never"]
+)
 def test_bad_source_refused(tmp_store, source):
     with pytest.raises(MemoryError_, match="source"):
         tmp_store.save("has a dog, Biscuit", "home", source)
@@ -304,7 +321,8 @@ def test_review_date_is_stored_and_checked(tmp_store):
     [e] = tmp_store.entries("health")
     assert e.review == "2026-11-02"
     assert lines_of(tmp_store.root, "health")[-1] == (
-        f"- [h1] is training for a 10k race ({NOW}, phone, review 2026-11-02)")
+        f"- [h1] is training for a 10k race ({NOW}, phone, review 2026-11-02)"
+    )
     for bad in ("soon", "2026-02-30", "11/02/2026", "2026-11-2", "nevermind", "never!"):
         with pytest.raises(MemoryError_, match=r"review date.*'never'"):
             tmp_store.save("takes a nap", "health", "phone", review=bad)
@@ -328,7 +346,13 @@ def test_text_that_ends_in_parentheses_round_trips(tmp_store, clock):
 def test_file_format_is_parsed_into_entries(tmp_path):
     root = tmp_path / "memory"
     make_topic(root, "core", "c", "core facts")
-    make_topic(root, "health", "h", "body, fitness; load for food or sleep", reviewed=True, body="""
+    make_topic(
+        root,
+        "health",
+        "h",
+        "body, fitness; load for food or sleep",
+        reviewed=True,
+        body="""
         - [h1] keeps a paper calendar by the front door (2026-09-27, phone)
           - [h2] check it against the wall planner
         ## Linear
@@ -336,7 +360,8 @@ def test_file_format_is_parsed_into_entries(tmp_path):
           - [h4] a detail (2026-09-28, web)
             - [h5] a detail of the detail
         - [h6] buys oat flour (2 lb bags)
-        """)
+        """,
+    )
     store = MemoryStore(root, commit=False)
     assert [(t.name, t.prefix, t.about, t.count, t.reviewed) for t in store.topics()] == [
         ("core", "c", "core facts", 0, False),
@@ -356,18 +381,24 @@ def test_file_format_is_parsed_into_entries(tmp_path):
 
 
 def test_review_never_is_read_and_written(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] a lasting trait (2026-09-28, web, review never)
         - [h2] another one, with no source (2026-09-28, review never)
-        """)
+        """,
+    )
     assert [(e.id, e.text, e.date, e.source, e.review) for e in tmp_store.entries("health")] == [
         ("h1", "a lasting trait", "2026-09-28", "web", "never"),
-        ("h2", "another one, with no source", "2026-09-28", None, "never")]
+        ("h2", "another one, with no source", "2026-09-28", None, "never"),
+    ]
     tmp_store.save("has a spare key with a neighbor", "health", "phone", review="never")
     tmp_store.save("keeps a paper calendar", "health", "phone", review=" Never ")  # any case, trimmed
     assert lines_of(tmp_store.root, "health")[-2:] == [
         f"- [h3] has a spare key with a neighbor ({NOW}, phone, review never)",
-        f"- [h4] keeps a paper calendar ({NOW}, phone, review never)"]
+        f"- [h4] keeps a paper calendar ({NOW}, phone, review never)",
+    ]
     assert [e.review for e in tmp_store.entries("health")] == ["never"] * 4
     assert [e.text for e in tmp_store.entries("health")][0] == "a lasting trait"  # the metadata isn't part of the text
 
@@ -378,11 +409,15 @@ def test_render_is_the_file_text(tmp_store):
 
 
 def test_save_groups_entries_under_headings(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] first (2026-09-01, phone)
         ## Linear
         - [h2] second (2026-09-01, phone)
-        """)
+        """,
+    )
     tmp_store.save("enjoys quiet mornings", "health", "web")  # lands before the Linear group
     tmp_store.save("keeps a paper calendar", "health", "web", under="linear")  # any case finds the group
     tmp_store.save("prefers dark roast coffee", "health", "web", under="  Hue  ")
@@ -397,7 +432,12 @@ def test_save_groups_entries_under_headings(tmp_store):
         f"- [h5] prefers dark roast coffee ({NOW}, web)",
     ]
     assert [(e.id, e.under) for e in tmp_store.entries("health")] == [
-        ("h1", None), ("h3", None), ("h2", "Linear"), ("h4", "Linear"), ("h5", "Hue")]
+        ("h1", None),
+        ("h3", None),
+        ("h2", "Linear"),
+        ("h4", "Linear"),
+        ("h5", "Hue"),
+    ]
 
 
 def test_similar_entries_in_other_groups_and_topics_are_held_and_named(tmp_store):
@@ -414,12 +454,14 @@ def test_an_exact_repeat_is_only_skipped_in_the_same_group(tmp_store):
     tmp_store.save("uses the same wording", "health", "web", under="Linear")
     # same group, any case: skipped, even from another topic
     assert tmp_store.save("uses the same wording", "home", "web", under="linear") == (
-        "Already in memory as [h1]; nothing saved.")
+        "Already in memory as [h1]; nothing saved."
+    )
     # another group: held, and kept once the caller says add
     assert tmp_store.save("uses the same wording", "home", "web", under="Hue").startswith("Held:")
     assert tmp_store.save("uses the same wording", "home", "web", under="Hue", similar="add").startswith("Saved [o1]")
     assert tmp_store.save("uses the same wording", "home", "web", under="hue") == (
-        "Already in memory as [o1]; nothing saved.")
+        "Already in memory as [o1]; nothing saved."
+    )
     # no group is a group of its own for the skip, but similar entries elsewhere still hold it
     assert tmp_store.save("uses the same wording", "health", "web").startswith("Held:")
     assert tmp_store.save("uses the same wording", "health", "web", similar="add").startswith("Saved [h2]")
@@ -491,9 +533,11 @@ def test_commits_do_not_depend_on_the_users_git_config(tmp_path, monkeypatch, fo
     home = tmp_path / "home"
     home.mkdir()
     config = tmp_path / "gitconfig" if found_through == "GIT_CONFIG_GLOBAL" else home / ".gitconfig"
-    config.write_text("[user]\n\tname = Someone Else\n\temail = else@example.com\n"
-                      "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent/gpg\n"
-                      f"[core]\n\thooksPath = {hooks}\n")  # a global hook that would run after every commit
+    config.write_text(
+        "[user]\n\tname = Someone Else\n\temail = else@example.com\n"
+        "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent/gpg\n"
+        f"[core]\n\thooksPath = {hooks}\n"
+    )  # a global hook that would run after every commit
     root = fixture_root(tmp_path)
     with monkeypatch.context() as m:
         m.setenv("HOME", str(home))
@@ -503,7 +547,8 @@ def test_commits_do_not_depend_on_the_users_git_config(tmp_path, monkeypatch, fo
             m.setenv("GIT_CONFIG_GLOBAL", str(config))
         MemoryStore(root).save("has a dog, Biscuit", "home", "phone")
     assert git(root, "log", "-1", "--format=%an|%ae|%cn|%ce|%G?").strip() == (
-        "Life connector|life@localhost|Life connector|life@localhost|N")
+        "Life connector|life@localhost|Life connector|life@localhost|N"
+    )
     assert not marker.exists()
     git(root, "config", "commit.gpgsign", "true")  # even signing asked for in the repo's own config is switched off
     git(root, "config", "gpg.program", "/nonexistent/gpg")
@@ -524,16 +569,30 @@ def test_failed_commit_leaves_nothing_half_written(tmp_store):
 
 def test_parallel_saves_from_two_processes(tmp_path):
     root = fixture_root(tmp_path)
-    writer_a = ["keeps a jar of lemon curd in the fridge door", "learned to juggle three beanbags last spring",
-                "prefers window seats on morning flights", "owns a green bicycle with a wicker basket",
-                "practices cello every Tuesday after dinner", "keeps a bag of walnuts in the pantry",
-                "collects postcards from small harbor towns", "brews oolong tea in a clay pot",
-                "reads mystery novels on the train", "paints watercolor sketches of rooftops"]
-    writer_b = ["plants tomatoes along the south fence", "hikes the ridge trail near the quarry",
-                "subscribes to a quarterly bird journal", "fixes old radios on Saturday mornings",
-                "bakes sourdough with rye flour", "sings in a community choir", "swims laps before breakfast",
-                "keeps a spare key with a neighbor", "volunteers at the library every autumn",
-                "takes night photographs of the skyline"]
+    writer_a = [
+        "keeps a jar of lemon curd in the fridge door",
+        "learned to juggle three beanbags last spring",
+        "prefers window seats on morning flights",
+        "owns a green bicycle with a wicker basket",
+        "practices cello every Tuesday after dinner",
+        "keeps a bag of walnuts in the pantry",
+        "collects postcards from small harbor towns",
+        "brews oolong tea in a clay pot",
+        "reads mystery novels on the train",
+        "paints watercolor sketches of rooftops",
+    ]
+    writer_b = [
+        "plants tomatoes along the south fence",
+        "hikes the ridge trail near the quarry",
+        "subscribes to a quarterly bird journal",
+        "fixes old radios on Saturday mornings",
+        "bakes sourdough with rye flour",
+        "sings in a community choir",
+        "swims laps before breakfast",
+        "keeps a spare key with a neighbor",
+        "volunteers at the library every autumn",
+        "takes night photographs of the skyline",
+    ]
     child = textwrap.dedent("""
         import sys, time
         sys.path.insert(0, sys.argv[1])
@@ -548,8 +607,12 @@ def test_parallel_saves_from_two_processes(tmp_path):
             assert out.startswith("Saved"), out
     """)
     start = time.time() + 0.7
-    procs = [subprocess.Popen([sys.executable, "-c", child, str(SERVER), str(root), str(start), *texts],
-                              stderr=subprocess.PIPE, text=True) for texts in (writer_a, writer_b)]
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-c", child, str(SERVER), str(root), str(start), *texts], stderr=subprocess.PIPE, text=True
+        )
+        for texts in (writer_a, writer_b)
+    ]
     for proc in procs:
         _, err = proc.communicate(timeout=120)
         assert proc.returncode == 0, err
@@ -685,9 +748,17 @@ def test_on_change_result_that_isnt_files_is_ignored(tmp_path, capsys, result):
 def test_on_change_paths_must_stay_inside_the_repo(tmp_path, capsys):
     root = fixture_root(tmp_path)
     absolute = tmp_path / "abs-outside.md"
-    store = MemoryStore(root, on_change=lambda s: {"../outside.md": "x", str(absolute): "y", ".git/config": "z",
-                                                    "core.md": "not memory", "topics/health.md": "not memory",
-                                                    "ok.md": "fine\n"})
+    store = MemoryStore(
+        root,
+        on_change=lambda s: {
+            "../outside.md": "x",
+            str(absolute): "y",
+            ".git/config": "z",
+            "core.md": "not memory",
+            "topics/health.md": "not memory",
+            "ok.md": "fine\n",
+        },
+    )
     store.save("has a dog, Biscuit", "home", "phone")
     assert (root / "ok.md").read_text() == "fine\n"
     assert not (tmp_path / "outside.md").exists() and not absolute.exists()
@@ -734,8 +805,10 @@ def test_on_change_cannot_start_another_write(tmp_path, nested):
 def test_commit_files_writes_and_commits_once(tmp_store):
     root = tmp_store.root
     tmp_store.save(FACTS[0], "home", "phone")  # the repo exists, with one commit
-    assert tmp_store.commit_files({"bundle.md": "rules and facts\n", "views/summary.txt": "same\n"},
-                                  "bundle: rebuilt") is True
+    assert (
+        tmp_store.commit_files({"bundle.md": "rules and facts\n", "views/summary.txt": "same\n"}, "bundle: rebuilt")
+        is True
+    )
     assert git_log(root)[0] == "bundle: rebuilt" and commit_count(root) == 2
     assert files_in_head(root) == {"bundle.md", "views/summary.txt"}
     assert (root / "bundle.md").read_text() == "rules and facts\n"
@@ -772,8 +845,24 @@ def test_commit_files_refuses_memorys_own_files_and_paths_outside(tmp_path):
     store = MemoryStore(fixture_root(tmp_path))
     root = store.root
     absolute = str(tmp_path / "abs-outside.md")
-    for rel in ("core.md", "CORE.md", "./core.md", "archive.md", "topics/home.md", "Topics/new.md", "topics",
-                "../x", "a/../../x", absolute, ".git/config", ".GIT/hooks/post-commit", ".lock", ".ids.json", "", "."):
+    for rel in (
+        "core.md",
+        "CORE.md",
+        "./core.md",
+        "archive.md",
+        "topics/home.md",
+        "Topics/new.md",
+        "topics",
+        "../x",
+        "a/../../x",
+        absolute,
+        ".git/config",
+        ".GIT/hooks/post-commit",
+        ".lock",
+        ".ids.json",
+        "",
+        ".",
+    ):
         with pytest.raises(MemoryError_, match="commit_files"):
             store.commit_files({"bundle.md": "built\n", rel: "x"}, "bundle: rebuilt")  # all or nothing
         assert not (root / "bundle.md").exists()
@@ -837,8 +926,14 @@ def test_commit_files_and_saves_from_two_processes(tmp_path):
                 assert store.commit_files({"bundle.md": f"version {n}\\n"}, f"bundle: version {n}") is True
     """)
     start = time.time() + 0.7
-    procs = [subprocess.Popen([sys.executable, "-c", child, str(SERVER), str(root), str(start), kind, *FACTS],
-                              stderr=subprocess.PIPE, text=True) for kind in ("save", "bundle")]
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-c", child, str(SERVER), str(root), str(start), kind, *FACTS],
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for kind in ("save", "bundle")
+    ]
     for proc in procs:
         _, err = proc.communicate(timeout=120)
         assert proc.returncode == 0, err
@@ -851,6 +946,7 @@ def test_commit_files_and_saves_from_two_processes(tmp_path):
 @contextmanager
 def deadlock_guard(seconds=10):
     """A deadlock would otherwise hang the whole suite: fail the test instead."""
+
     def stuck(signum, frame):
         raise TimeoutError("deadlocked")
 
@@ -925,8 +1021,9 @@ def test_a_builder_cannot_put_an_older_bundle_over_a_newer_one(tmp_path):
     assert git(root, "status", "--porcelain") == ""
 
 
-@pytest.mark.parametrize("rel", ["core.md", "CORE.md", "archive.md", "topics/home.md", "../x", ".git/config", ".lock",
-                                 ".ids.json", ""])
+@pytest.mark.parametrize(
+    "rel", ["core.md", "CORE.md", "archive.md", "topics/home.md", "../x", ".git/config", ".lock", ".ids.json", ""]
+)
 def test_a_builders_files_follow_the_same_path_rules(tmp_path, rel):
     store = MemoryStore(fixture_root(tmp_path))
     with pytest.raises(MemoryError_, match="commit_files"):
@@ -1008,11 +1105,15 @@ def test_last_commit_without_git_is_none(plain_store):
 
 
 def test_update_text_and_remove_subtree(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] keeps a paper calendar by the front door (2026-09-27, phone)
           - [h2] check it against the wall planner (2026-09-27, phone)
         - [h3] runs on weekends (2026-09-28, web)
-        """)
+        """,
+    )
     out = tmp_store.update("h3", text="runs on Saturday mornings")
     assert out == "Updated [h3]. End your reply with: updated memory: runs on Saturday mornings"
     h3 = tmp_store.entries("health")[-1]
@@ -1024,12 +1125,16 @@ def test_update_text_and_remove_subtree(tmp_store):
 
 
 def test_remove_a_detail_keeps_its_parent_and_the_groups(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] runs on weekends (2026-09-01, phone)
           - [h2] mostly the lakefront (2026-09-01, phone)
         ## Linear
         - [h3] reads before bed (2026-09-03, web)
-        """)
+        """,
+    )
     tmp_store.update("h2", remove=True)
     tmp_store.update("h1", remove=True)
     assert lines_of(tmp_store.root, "health")[1:] == ["", "## Linear", "- [h3] reads before bed (2026-09-03, web)"]
@@ -1046,23 +1151,33 @@ def test_hand_edits_ride_along_with_the_next_commit(tmp_store):
 
 
 def test_updating_a_detail_keeps_its_place(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] keeps a paper calendar (2026-09-27, phone)
           - [h2] check the wall planner (2026-09-27, phone)
-        """)
+        """,
+    )
     tmp_store.update("h2", text="always check the wall planner")
     assert lines_of(tmp_store.root, "health")[1:] == [
-        "", "- [h1] keeps a paper calendar (2026-09-27, phone)",
-        f"  - [h2] always check the wall planner ({NOW}, phone)"]
+        "",
+        "- [h1] keeps a paper calendar (2026-09-27, phone)",
+        f"  - [h2] always check the wall planner ({NOW}, phone)",
+    ]
     assert [(e.id, e.depth) for e in tmp_store.entries("health")] == [("h1", 0), ("h2", 1)]
 
 
 def test_update_refreshes_date(tmp_store, clock):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] takes a walk after lunch (2026-01-01, phone)
         - [h2] is training for a 10k race (2026-09-01, web, review 2026-09-29)
         - [h3] travels in November (2026-09-01, web, review 2026-11-20)
-        """)
+        """,
+    )
     out = tmp_store.update("h1")  # "still true": same text, fresh date
     assert out == "Updated [h1]. End your reply with: updated memory: takes a walk after lunch"
     tmp_store.update("h2")  # its review date had come due: the update counts as the review
@@ -1134,11 +1249,15 @@ def test_removing_an_archived_entry_doesnt_free_its_old_id(tmp_store):
 
 
 def test_ids_written_by_hand_stay_used_after_a_removal(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] a (2026-09-01, phone)
         - [h2] b (2026-09-01, phone)
         - [h3] c (2026-09-01, phone)
-        """)  # no .ids.json yet, as after a migration
+        """,
+    )  # no .ids.json yet, as after a migration
     tmp_store.update("h3", remove=True)  # the highest, and the first thing ever written
     assert tmp_store.save(FACTS[0], "health", "phone").startswith("Saved [h4]")
 
@@ -1192,18 +1311,20 @@ def test_search_empty_word_refused(tmp_store):
 
 
 def test_archive_closes_entry_in_past_tense_and_search_skips_archive(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] is renovating the kitchen (2026-09-01, phone, review 2026-09-29)
           - [h2] waiting on the countertop delivery (2026-09-02, phone)
-        """)
-    out = tmp_store.archive("h1", "it passed", ended="2026-10-03",
-                            text="renovated the kitchen (finished 2026-10-03)")
+        """,
+    )
+    out = tmp_store.archive("h1", "it passed", ended="2026-10-03", text="renovated the kitchen (finished 2026-10-03)")
     assert out.startswith("Archived [h1]")
     assert tmp_store.entries("health") == []
     archived = tmp_store.entries("archive")
     assert [(e.id, e.depth) for e in archived] == [("z1", 0), ("z2", 1)]
-    assert archived[0].text == ("(was h1, archived 2026-10-03: it passed) "
-                                "renovated the kitchen (finished 2026-10-03)")
+    assert archived[0].text == ("(was h1, archived 2026-10-03: it passed) renovated the kitchen (finished 2026-10-03)")
     assert archived[0].date == "2026-09-01" and archived[0].source == "phone" and archived[0].review is None
     assert archived[1].text == "(was h2, archived 2026-10-03: it passed) waiting on the countertop delivery"
     assert "Nothing about" in tmp_store.search("kitchen")
@@ -1217,7 +1338,8 @@ def test_archive_defaults_to_today_and_keeps_the_text(tmp_store, clock):
     clock.now = "2026-10-09"
     tmp_store.archive("h1", "no longer true")
     assert tmp_store.entries("archive")[0].text == (
-        "(was h1, archived 2026-10-09: no longer true) is training for a 10k race")
+        "(was h1, archived 2026-10-09: no longer true) is training for a 10k race"
+    )
     assert tmp_store.save("is training for a 5k race", "health", "phone", similar="add").startswith("Saved [h2]")
 
 
@@ -1252,22 +1374,34 @@ def test_archive_never_in_the_topic_list(tmp_store):
 
 
 def test_move_and_split_keep_ids(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] runs on weekends (2026-09-01, phone)
           - [h2] mostly the lakefront (2026-09-01, phone)
         - [h3] waters the ferns on Sundays (2026-09-02, web, review 2026-12-01)
         ## Linear
         - [h4] reads before bed (2026-09-03, web)
-        """)
+        """,
+    )
     assert tmp_store.move("h3", "home") == "Moved [h3] to home."
     assert ids(tmp_store, "health") == ["h1", "h2", "h4"]
     moved = tmp_store.entries("home")[0]
     assert (moved.id, moved.text, moved.date, moved.source, moved.review) == (
-        "h3", "waters the ferns on Sundays", "2026-09-02", "web", "2026-12-01")
+        "h3",
+        "waters the ferns on Sundays",
+        "2026-09-02",
+        "web",
+        "2026-12-01",
+    )
     assert git_log(tmp_store.root)[0] == "memory: move h3 to home"
 
-    out = tmp_store.split("health", {"fitness": ["h1"], "sleep": ["h4"]},
-                          {"fitness": "workouts and running; load for exercise", "sleep": "sleep habits"})
+    out = tmp_store.split(
+        "health",
+        {"fitness": ["h1"], "sleep": ["h4"]},
+        {"fitness": "workouts and running; load for exercise", "sleep": "sleep habits"},
+    )
     assert out.startswith("Split health into fitness (2 entries) and sleep (1 entry)")
     assert [(t.name, t.prefix, t.about, t.count) for t in tmp_store.topics()] == [
         ("core", "c", TOPICS["core"][1], 0),
@@ -1285,16 +1419,23 @@ def test_move_and_split_keep_ids(tmp_store):
 
 
 def test_move_keeps_the_group(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] runs on weekends (2026-09-01, phone)
         ## Linear
         - [h2] reads before bed (2026-09-03, web)
           - [h3] with a paper book (2026-09-03, web)
-        """)
+        """,
+    )
     tmp_store.move("h2", "home")
     assert lines_of(tmp_store.root, "home")[1:] == [
-        "", "## Linear", "- [h2] reads before bed (2026-09-03, web)",
-        "  - [h3] with a paper book (2026-09-03, web)"]
+        "",
+        "## Linear",
+        "- [h2] reads before bed (2026-09-03, web)",
+        "  - [h3] with a paper book (2026-09-03, web)",
+    ]
     assert lines_of(tmp_store.root, "health")[1:] == ["", "- [h1] runs on weekends (2026-09-01, phone)", "## Linear"]
 
 
@@ -1323,23 +1464,31 @@ def test_move_into_core_respects_the_budget(tmp_store):
 
 
 def test_moving_a_detail_makes_it_a_top_level_entry(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] runs on weekends (2026-09-01, phone)
           - [h2] mostly the lakefront (2026-09-01, phone)
             - [h3] before sunrise (2026-09-01, phone)
-        """)
+        """,
+    )
     tmp_store.move("h2", "home")
     assert [(e.id, e.depth) for e in tmp_store.entries("home")] == [("h2", 0), ("h3", 1)]
     assert ids(tmp_store, "health") == ["h1"]
 
 
 def test_split_must_place_every_id_once(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] a (2026-09-01, phone)
           - [h2] a detail (2026-09-01, phone)
         - [h3] b (2026-09-01, phone)
         - [h5] c (2026-09-01, phone)
-        """)
+        """,
+    )
     about = {"fitness": "workouts", "sleep": "sleep"}
     before = (tmp_store.root / "topics" / "health.md").read_text()
 
@@ -1370,24 +1519,32 @@ def test_split_must_place_every_id_once(tmp_store):
 
 
 def test_details_follow_their_parent_into_any_group(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] a (2026-09-01, phone)
           - [h2] a detail (2026-09-01, phone)
             - [h3] a detail of the detail (2026-09-01, phone)
         - [h4] b (2026-09-01, phone)
           - [h5] another detail (2026-09-01, phone)
-        """)
+        """,
+    )
     tmp_store.split("health", {"fitness": ["h4"], "sleep": ["h1"]}, {"fitness": "workouts", "sleep": "sleep"})
     assert [(e.id, e.depth) for e in tmp_store.entries("fitness")] == [("h4", 0), ("h5", 1)]
     assert [(e.id, e.depth) for e in tmp_store.entries("sleep")] == [("h1", 0), ("h2", 1), ("h3", 2)]
 
 
 def test_a_detail_listed_apart_from_its_parent_becomes_top_level(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] a (2026-09-01, phone)
           - [h2] a detail (2026-09-01, phone)
         - [h3] b (2026-09-01, phone)
-        """)
+        """,
+    )
     tmp_store.split("health", {"fitness": ["h1", "h3"], "sleep": ["h2"]}, {"fitness": "workouts", "sleep": "sleep"})
     assert [(e.id, e.depth) for e in tmp_store.entries("fitness")] == [("h1", 0), ("h3", 0)]
     assert [(e.id, e.depth) for e in tmp_store.entries("sleep")] == [("h2", 0)]
@@ -1396,12 +1553,21 @@ def test_a_detail_listed_apart_from_its_parent_becomes_top_level(tmp_store):
 def test_split_inherits_the_reviewed_flag_and_picks_unused_prefixes(tmp_path):
     root = tmp_path / "memory"
     make_topic(root, "core", "c", "core")
-    make_topic(root, "mind", "m", "moods; load for how he feels", reviewed=True,
-               body="- [m1] a (2026-09-01, phone)\n- [m2] b (2026-09-01, phone)\n- [m3] c (2026-09-01, phone)")
+    make_topic(
+        root,
+        "mind",
+        "m",
+        "moods; load for how he feels",
+        reviewed=True,
+        body="- [m1] a (2026-09-01, phone)\n- [m2] b (2026-09-01, phone)\n- [m3] c (2026-09-01, phone)",
+    )
     make_topic(root, "sleep", "s", "sleep", body="- [s1] reads before bed (2026-09-01, phone)")
     store = MemoryStore(root, commit=False)
-    store.split("mind", {"stress": ["m1"], "sleep-mood": ["m2"], "zen": ["m3"]},
-                {"stress": "stress", "sleep-mood": "mood and sleep", "zen": "calm"})
+    store.split(
+        "mind",
+        {"stress": ["m1"], "sleep-mood": ["m2"], "zen": ["m3"]},
+        {"stress": "stress", "sleep-mood": "mood and sleep", "zen": "calm"},
+    )
     by_name = {t.name: t for t in store.topics()}
     assert all(by_name[n].reviewed for n in ("stress", "sleep-mood", "zen"))
     prefixes = [t.prefix for t in store.topics()]
@@ -1425,8 +1591,13 @@ def _topics_up_to(tmp_path, count):
     root = tmp_path / "memory"
     make_topic(root, "core", "c", "core")
     for letter in "abdefghijklmnopqrstu"[:count]:  # twenty letters; not c (core) or z (archive)
-        make_topic(root, f"topic-{letter}", letter, "x",
-                   body=f"- [{letter}1] one (2026-09-01, phone)\n- [{letter}2] two (2026-09-01, phone)")
+        make_topic(
+            root,
+            f"topic-{letter}",
+            letter,
+            "x",
+            body=f"- [{letter}1] one (2026-09-01, phone)\n- [{letter}2] two (2026-09-01, phone)",
+        )
     return MemoryStore(root, commit=False)
 
 
@@ -1456,11 +1627,15 @@ def test_the_archive_doesnt_count_toward_the_topic_list(tmp_path):
 
 
 def test_merge_keeps_pointer_and_archives_the_other(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] keeps houseplants in the east window (2026-09-01, phone)
           - [h4] a detail of the first (2026-09-01, phone)
         - [h2] waters 3 houseplants every Sunday from October (2026-09-20, web, review 2026-11-01)
-        """)
+        """,
+    )
     out = tmp_store.merge("h2", "h1", "waters 3 houseplants every Sunday from October to March")
     assert out.startswith("Merged [h1] into [h2]")
     [e] = tmp_store.entries("health")
@@ -1469,7 +1644,9 @@ def test_merge_keeps_pointer_and_archives_the_other(tmp_store):
     assert (e.date, e.source, e.review) == ("2026-09-20", "web", "2026-11-01")  # the newer date; a merge isn't a review
     archived = tmp_store.entries("archive")
     assert [(a.text.split(")")[0] + ")") for a in archived] == [
-        "(was h1, archived 2026-10-05: merged into h2)", "(was h4, archived 2026-10-05: merged into h2)"]
+        "(was h1, archived 2026-10-05: merged into h2)",
+        "(was h4, archived 2026-10-05: merged into h2)",
+    ]
     assert git_log(tmp_store.root)[0] == "memory: merge h1 into h2"
     assert tmp_store.save("grows basil", "health", "phone").startswith("Saved [h5]")
 
@@ -1484,11 +1661,15 @@ def test_merge_across_topics_and_earliest_review_date(tmp_store):
 
 
 def test_merge_refusals(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] a (2026-09-01, phone)
           - [h2] a detail (2026-09-01, phone)
         - [h3] b (2026-09-01, phone)
-        """)
+        """,
+    )
     for keep, gone in (("h1", "h1"), ("h1", "h9"), ("h9", "h1"), ("h1", "h2"), ("h2", "h1")):
         with pytest.raises(MemoryError_):
             tmp_store.merge(keep, gone, "merged")
@@ -1515,7 +1696,13 @@ def test_merge_into_core_respects_the_budget(tmp_store):
 def test_review_due_uses_entry_date_then_90_day_default(tmp_path):
     root = tmp_path / "memory"
     make_topic(root, "core", "c", "core")
-    make_topic(root, "mind", "m", "moods; load for how he feels", reviewed=True, body="""
+    make_topic(
+        root,
+        "mind",
+        "m",
+        "moods; load for how he feels",
+        reviewed=True,
+        body="""
         - [m1] old, no review date (2026-01-01, phone)
         - [m2] recent, no review date (2026-09-01, phone)
         - [m3] old, but its explicit review date is ahead (2026-01-01, phone, review 2026-12-01)
@@ -1523,13 +1710,21 @@ def test_review_due_uses_entry_date_then_90_day_default(tmp_path):
         - [m5] exactly 90 days old (2026-07-07, phone)
         - [m6] 89 days old (2026-07-08, phone)
         - [m7] a detail has no date of its own
-        """)
-    make_topic(root, "health", "h", "body", body="""
+        """,
+    )
+    make_topic(
+        root,
+        "health",
+        "h",
+        "body",
+        body="""
         - [h1] a trait, never reviewed (2020-01-01, phone)
         - [h2] a passing state with a review date (2026-09-01, phone, review 2026-09-29)
-        """)
+        """,
+    )
     (root / "archive.md").write_text(
-        "# archive (z): ended\n\n- [z1] (was m9, archived 2026-02-01: gone) old (2026-01-01, phone)\n")
+        "# archive (z): ended\n\n- [z1] (was m9, archived 2026-02-01: gone) old (2026-01-01, phone)\n"
+    )
     store = MemoryStore(root, commit=False)
     assert [e.id for e in store.review_due("2026-10-05")] == ["h2", "m1", "m4", "m5"]  # topics sorted, file order
     assert store.review_due("2026-01-10") == []
@@ -1541,11 +1736,18 @@ def test_review_due_uses_entry_date_then_90_day_default(tmp_path):
 def test_review_never_is_never_due(tmp_path):
     root = tmp_path / "memory"
     make_topic(root, "core", "c", "core")
-    make_topic(root, "mind", "m", "moods", reviewed=True, body="""
+    make_topic(
+        root,
+        "mind",
+        "m",
+        "moods",
+        reviewed=True,
+        body="""
         - [m1] a lasting trait, very old (2020-01-01, phone, review never)
         - [m2] an old state with no review date (2020-01-01, phone)
         - [m3] a lasting trait with no source (2020-01-01, review never)
-        """)
+        """,
+    )
     store = MemoryStore(root, commit=False)
     assert [e.id for e in store.review_due("2030-01-01")] == ["m2"]
     assert [e.id for e in store.review_due("2999-12-31")] == ["m2"]
@@ -1554,15 +1756,17 @@ def test_review_never_is_never_due(tmp_path):
 def test_update_keeps_review_never(tmp_path, clock):
     root = tmp_path / "memory"
     make_topic(root, "core", "c", "core")
-    make_topic(root, "mind", "m", "moods", reviewed=True,
-               body="- [m1] a lasting trait (2020-01-01, phone, review never)")
+    make_topic(
+        root, "mind", "m", "moods", reviewed=True, body="- [m1] a lasting trait (2020-01-01, phone, review never)"
+    )
     store = MemoryStore(root, commit=False)
     store.update("m1")  # still true: the date moves, the never stays
     assert (store.entries("mind")[0].date, store.entries("mind")[0].review) == (NOW, "never")
     clock.now = "2026-10-06"
     store.update("m1", text="a lasting trait, reworded")
     assert [(e.text, e.date, e.review) for e in store.entries("mind")] == [
-        ("a lasting trait, reworded", "2026-10-06", "never")]
+        ("a lasting trait, reworded", "2026-10-06", "never")
+    ]
     assert lines_of(root, "mind")[-1] == "- [m1] a lasting trait, reworded (2026-10-06, phone, review never)"
     store.update("m1", review="2026-12-01")  # an explicit date replaces it
     assert store.entries("mind")[0].review == "2026-12-01"
@@ -1575,12 +1779,16 @@ def test_update_keeps_review_never(tmp_path, clock):
 
 
 def test_merge_review_a_date_beats_never(tmp_store):
-    put(tmp_store.root, "health", """
+    put(
+        tmp_store.root,
+        "health",
+        """
         - [h1] a lasting trait (2026-09-01, phone, review never)
         - [h2] another lasting trait (2026-09-02, phone, review never)
         - [h3] a passing state (2026-09-03, phone, review 2026-11-01)
         - [h4] no review at all (2026-09-04, phone)
-        """)
+        """,
+    )
     tmp_store.merge("h1", "h2", "two lasting traits")
     assert tmp_store.entries("health")[0].review == "never"  # both never
     tmp_store.merge("h4", "h1", "a lasting trait and a plain fact")
@@ -1592,10 +1800,17 @@ def test_merge_review_a_date_beats_never(tmp_store):
 def test_still_true_update_takes_an_entry_out_of_the_due_list(tmp_path, clock):
     root = tmp_path / "memory"
     make_topic(root, "core", "c", "core")
-    make_topic(root, "mind", "m", "moods", reviewed=True, body="""
+    make_topic(
+        root,
+        "mind",
+        "m",
+        "moods",
+        reviewed=True,
+        body="""
         - [m1] old (2026-01-01, phone)
         - [m2] explicit and passed (2026-09-30, phone, review 2026-10-01)
-        """)
+        """,
+    )
     store = MemoryStore(root, commit=False)
     assert [e.id for e in store.review_due(NOW)] == ["m1", "m2"]
     store.update("m1")
@@ -1609,7 +1824,11 @@ def test_still_true_update_takes_an_entry_out_of_the_due_list(tmp_path, clock):
 def test_topics_core_first_then_by_name(tmp_store):
     make_topic(tmp_store.root, "devices", "d", "gadgets")
     assert [(t.name, t.prefix, t.count) for t in tmp_store.topics()] == [
-        ("core", "c", 0), ("devices", "d", 0), ("health", "h", 0), ("home", "o", 0)]
+        ("core", "c", 0),
+        ("devices", "d", 0),
+        ("health", "h", 0),
+        ("home", "o", 0),
+    ]
 
 
 def test_malformed_header_is_reported_in_plain_words(tmp_store):
@@ -1630,8 +1849,13 @@ class RepoStore:
     def __init__(self, tmp_path: Path, **kw):
         self.repo = tmp_path / "harness"
         self.repo.mkdir()
-        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=self.repo,
-                                        capture_output=True, text=True, check=True)
+        run = lambda *a: subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *a],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         run("init", "-q", "-b", "dev")
         (self.repo / "RULES.md").write_text("rules\n")
         fixture = fixture_root(self.repo)
@@ -1650,7 +1874,9 @@ def test_repo_mode_commits_only_memory_paths(repo_store):
     (repo_store.repo / "RULES.md").write_text("edited\n")  # a dirty file outside memory/
     repo_store.store.save("has a dog, Biscuit", "home", "phone")
     assert sorted(git(repo_store.repo, "show", "--name-only", "--format=", "HEAD").split()) == [
-        "memory/.ids.json", "memory/topics/home.md"]
+        "memory/.ids.json",
+        "memory/topics/home.md",
+    ]
     assert "RULES.md" in git(repo_store.repo, "status", "--porcelain")  # still dirty, never staged
 
 
@@ -1672,12 +1898,21 @@ def test_repo_mode_refuses_other_branch(repo_store):
 
 def test_repo_mode_lock_is_shared(repo_store, tmp_path):
     lock = repo_store.repo / ".git" / "agent.lock"
-    child = subprocess.Popen([sys.executable, "-c", (
-        "import fcntl,os,sys,time\n"
-        f"fd=os.open({str(lock)!r}, os.O_RDWR|os.O_CREAT)\n"
-        "fcntl.flock(fd, fcntl.LOCK_EX)\n"
-        "print('held', flush=True)\n"
-        "time.sleep(1.5)\n")], stdout=subprocess.PIPE, text=True)
+    child = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import fcntl,os,sys,time\n"
+                f"fd=os.open({str(lock)!r}, os.O_RDWR|os.O_CREAT)\n"
+                "fcntl.flock(fd, fcntl.LOCK_EX)\n"
+                "print('held', flush=True)\n"
+                "time.sleep(1.5)\n"
+            ),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
     try:
         assert child.stdout.readline().strip() == "held"
         started = time.monotonic()
@@ -1766,8 +2001,9 @@ def test_repo_mode_head_and_last_commit(repo_store):
 def test_repo_mode_in_a_linked_worktree(tmp_path):
     main = tmp_path / "main-copy"
     main.mkdir()
-    run = lambda *a, cwd=main: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd,
-                                              capture_output=True, text=True, check=True)
+    run = lambda *a, cwd=main: subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, capture_output=True, text=True, check=True
+    )
     run("init", "-q", "-b", "dev")
     fixture_root(main)
     run("add", "-A")

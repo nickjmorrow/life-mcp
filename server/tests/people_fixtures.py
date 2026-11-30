@@ -1,4 +1,5 @@
 """A tiny fake chat.db and AddressBook database with the real schemas' columns, and a fake person-page backend."""
+
 import datetime as dt
 import os
 import sqlite3
@@ -8,6 +9,7 @@ EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.timezone.utc)
 
 def ns(iso_local: str) -> int:
     from zoneinfo import ZoneInfo
+
     t = dt.datetime.fromisoformat(iso_local).replace(tzinfo=ZoneInfo("America/Chicago"))
     return int((t - EPOCH).total_seconds() * 1_000_000_000)
 
@@ -15,7 +17,12 @@ def ns(iso_local: str) -> int:
 def body(text: str) -> bytes:
     raw = text.encode()
     n = bytes([len(raw)]) if len(raw) < 0x80 else b"\x81" + len(raw).to_bytes(2, "little")
-    return b"\x04\x0bstreamtyped\x81\xe8\x03\x84\x01@\x84\x84\x84\x12NSAttributedString\x00\x84\x84\x08NSObject\x00\x85\x92\x84\x84\x84\x08NSString\x01\x94\x84\x01+" + n + raw + b"\x86\x84"
+    return (
+        b"\x04\x0bstreamtyped\x81\xe8\x03\x84\x01@\x84\x84\x84\x12NSAttributedString\x00\x84\x84\x08NSObject\x00\x85\x92\x84\x84\x84\x08NSString\x01\x94\x84\x01+"
+        + n
+        + raw
+        + b"\x86\x84"
+    )
 
 
 class Chat:
@@ -39,9 +46,11 @@ class Chat:
         return cid
 
     def msg(self, chat, when, text, handle=0, me=False, attributed=False, kind=0):
-        mid = self.db.execute("insert into message (text, attributedBody, handle_id, date, is_from_me, associated_message_type)"
-                              " values (?,?,?,?,?,?)", (None if attributed else text, body(text) if attributed else None,
-                                                         handle, ns(when), int(me), kind)).lastrowid
+        mid = self.db.execute(
+            "insert into message (text, attributedBody, handle_id, date, is_from_me, associated_message_type)"
+            " values (?,?,?,?,?,?)",
+            (None if attributed else text, body(text) if attributed else None, handle, ns(when), int(me), kind),
+        ).lastrowid
         self.db.execute("insert into chat_message_join values (?, ?, ?)", (chat, mid, ns(when)))
         self.db.commit()
 
@@ -58,8 +67,10 @@ def contacts(path, people):
         if bday:
             y, m, d = (1604, *map(int, bday[2:].split("-"))) if bday.startswith("--") else map(int, bday.split("-"))
             z = (dt.datetime(y, m, d, 12, tzinfo=dt.timezone.utc) - EPOCH).total_seconds()
-        pk = db.execute("insert into ZABCDRECORD (ZFIRSTNAME, ZLASTNAME, ZNICKNAME, ZBIRTHDAY) values (?,?,?,?)",
-                        (first, last, nick, z)).lastrowid
+        pk = db.execute(
+            "insert into ZABCDRECORD (ZFIRSTNAME, ZLASTNAME, ZNICKNAME, ZBIRTHDAY) values (?,?,?,?)",
+            (first, last, nick, z),
+        ).lastrowid
         db.executemany("insert into ZABCDPHONENUMBER values (?, ?)", [(pk, p) for p in phones])
         db.executemany("insert into ZABCDEMAILADDRESS values (?, ?)", [(pk, e) for e in emails])
     db.commit()
@@ -68,6 +79,7 @@ def contacts(path, people):
 class FakePages:
     """A person-page backend for people_data.PeopleData (the calls grimoire_people.GrimoirePages makes), in memory.
     by_title: {title: {"id": int, "props": {name: value}, "text": str}}"""
+
     def __init__(self, by_title=None):
         # a page with "person": False or "alias_of": title isn't listed as a person, like the real backend
         self.by_title = by_title or {}
@@ -75,13 +87,17 @@ class FakePages:
         self.next_id = 900
 
     async def pages(self):
-        return [{"id": p["id"], "title": t, "props": dict(p.get("props", {})), "aliases": list(p.get("aliases", []))}
-                for t, p in self.by_title.items() if p.get("person", True) and not p.get("alias_of")]
+        return [
+            {"id": p["id"], "title": t, "props": dict(p.get("props", {})), "aliases": list(p.get("aliases", []))}
+            for t, p in self.by_title.items()
+            if p.get("person", True) and not p.get("alias_of")
+        ]
 
     async def text(self, title):
         self.calls.append(("text", title))
         if title not in self.by_title:
             from fastmcp.exceptions import ToolError
+
             raise ToolError(f"page not found: {title}")
         return self.by_title[title].get("text", title)
 

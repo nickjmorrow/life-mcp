@@ -62,8 +62,9 @@ def test_color_black():
         color_to_xy("#000000")
 
 
-@pytest.mark.parametrize("temp,mirek", [("warm", 370), ("neutral", 250), ("cool", 154),
-                                         ("2000", 500), ("3000K", 333), ("3000 k", 333)])
+@pytest.mark.parametrize(
+    "temp,mirek", [("warm", 370), ("neutral", 250), ("cool", 154), ("2000", 500), ("3000K", 333), ("3000 k", 333)]
+)
 def test_to_mirek(temp, mirek):
     assert to_mirek(temp) == mirek
 
@@ -145,17 +146,22 @@ def test_bridge_key_rejected():
 
 
 def test_bridge_207_errors():
-    fake = FakeBridge(status=207, reply={"errors": [{"description": "device (light) is \"soft off\""}],
-                                         "data": []})
+    fake = FakeBridge(status=207, reply={"errors": [{"description": "device (light) is \"soft off\""}], "data": []})
     with pytest.raises(HueError, match='Hue Bridge: device \\(light\\) is "soft off"'):
         asyncio.run(fake.bridge().put("light", "l1", {"on": {"on": True}}))
 
 
 def test_bridge_warning_with_data_is_success():
     # The bridge flags flaky bulbs with "may not have effect" but still applies the change.
-    fake = FakeBridge(status=200, reply={
-        "errors": [{"description": "device (light) l1 has communication issues, command (.on.on) may not have effect"}],
-        "data": [{"rid": "l1", "rtype": "light"}]})
+    fake = FakeBridge(
+        status=200,
+        reply={
+            "errors": [
+                {"description": "device (light) l1 has communication issues, command (.on.on) may not have effect"}
+            ],
+            "data": [{"rid": "l1", "rtype": "light"}],
+        },
+    )
     asyncio.run(fake.bridge().put("light", "l1", {"on": {"on": True}}))
 
 
@@ -179,7 +185,9 @@ def test_clamp_mirek_to_light_range():
 
 def test_light_body_brightness_change_up_turns_on():
     assert light_body(brightness_change=20) == {
-        "dimming_delta": {"action": "up", "brightness_delta": 20.0}, "on": {"on": True}}
+        "dimming_delta": {"action": "up", "brightness_delta": 20.0},
+        "on": {"on": True},
+    }
 
 
 def test_light_body_brightness_change_down_leaves_on_alone():

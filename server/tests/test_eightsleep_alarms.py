@@ -8,16 +8,35 @@ import eightsleep_mcp
 from eightsleep_mcp import alarm_update_body, app_level, find_alarm, hhmmss, parse_days, parse_time, to_api_level
 from fake_eightsleep import FakeAPI, make_api
 
-DAILY = {"id": "A1", "enabled": True, "time": "07:20:00",
-         "repeat": {"enabled": True, "weekDays": {d: True for d in ("monday", "tuesday", "wednesday", "thursday",
-                                                                    "friday", "saturday", "sunday")}},
-         "vibration": {"enabled": True, "powerLevel": 50, "pattern": "INTENSE"},
-         "thermal": {"enabled": True, "level": 60}, "audio": {"enabled": False, "level": 30},
-         "smart": {"lightSleepEnabled": True, "sleepCapEnabled": False, "sleepCapMinutes": 480},
-         "skipNext": False, "tags": [], "nextTimestamp": "x", "startTimestamp": "x", "endTimestamp": "x",
-         "dismissedUntil": "x", "skippedUntil": "x", "snoozedUntil": "x", "snoozing": False}
-NAP = {**DAILY, "id": "A2", "time": "18:26:56", "repeat": {"enabled": False, "weekDays": {}},
-       "tags": ["temporary-mode", "oneOff-napMode"]}
+DAILY = {
+    "id": "A1",
+    "enabled": True,
+    "time": "07:20:00",
+    "repeat": {
+        "enabled": True,
+        "weekDays": {d: True for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")},
+    },
+    "vibration": {"enabled": True, "powerLevel": 50, "pattern": "INTENSE"},
+    "thermal": {"enabled": True, "level": 60},
+    "audio": {"enabled": False, "level": 30},
+    "smart": {"lightSleepEnabled": True, "sleepCapEnabled": False, "sleepCapMinutes": 480},
+    "skipNext": False,
+    "tags": [],
+    "nextTimestamp": "x",
+    "startTimestamp": "x",
+    "endTimestamp": "x",
+    "dismissedUntil": "x",
+    "skippedUntil": "x",
+    "snoozedUntil": "x",
+    "snoozing": False,
+}
+NAP = {
+    **DAILY,
+    "id": "A2",
+    "time": "18:26:56",
+    "repeat": {"enabled": False, "weekDays": {}},
+    "tags": ["temporary-mode", "oneOff-napMode"],
+}
 
 
 @pytest.fixture
@@ -32,11 +51,21 @@ def call(tool, **args):
     async def go():
         async with Client(eightsleep_mcp.mcp) as client:
             return (await client.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
-@pytest.mark.parametrize("text,expected", [("7:20", "07:20:00"), ("7:20am", "07:20:00"), ("6:45 pm", "18:45:00"),
-                                           ("07:20:00", "07:20:00"), ("7am", "07:00:00"), ("12am", "00:00:00")])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("7:20", "07:20:00"),
+        ("7:20am", "07:20:00"),
+        ("6:45 pm", "18:45:00"),
+        ("07:20:00", "07:20:00"),
+        ("7am", "07:00:00"),
+        ("12am", "00:00:00"),
+    ],
+)
 def test_parse_time(text, expected):
     assert parse_time(text) == expected
 
@@ -96,8 +125,10 @@ def test_create_one_off_alarm(fake):
 
 
 def test_update_alarm(fake):
-    assert call("eight_sleep_update_alarm", alarm="7:20", time="7:05", vibration_strength=80) == \
-        "Updated alarm: 07:05 every day, on — vibration intense 80, heat 60, smart wake [id A1]"
+    assert (
+        call("eight_sleep_update_alarm", alarm="7:20", time="7:05", vibration_strength=80)
+        == "Updated alarm: 07:05 every day, on — vibration intense 80, heat 60, smart wake [id A1]"
+    )
     method, where, body = fake.api_calls("PUT")[0]
     assert where == "app:/v1/users/U1/alarms/A1" and body["time"] == "07:05:00"
     assert body["vibration"]["powerLevel"] == 80 and "nextTimestamp" not in body
@@ -128,6 +159,7 @@ def test_writes_respect_gate(tmp_path):
 def test_describe_shows_skip_from_skipped_until():
     # Eight Sleep stores a skip as skippedUntil (and resets skipNext to false), per the live check.
     from eightsleep_mcp import describe_alarm
+
     skipped = {**DAILY, "skipNext": False, "skippedUntil": "2999-01-01T12:20:00Z"}
     assert "next one skipped" in describe_alarm(skipped)
     assert "next one skipped" not in describe_alarm({**DAILY, "skippedUntil": "1970-01-01T00:00:00Z"})

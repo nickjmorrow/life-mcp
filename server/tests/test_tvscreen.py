@@ -45,6 +45,7 @@ def fake_run(capture_ok=True, capture_out=""):
         elif args[0] == "sips":
             open(args[-1], "wb").write(b"jpeg")
         return 0, ""
+
     return run, calls
 
 

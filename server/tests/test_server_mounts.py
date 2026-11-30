@@ -16,15 +16,30 @@ EXPECTED = {
     "changes": {"rule_edit", "change_preview", "ship_it", "drop_change"},
     "health": {"health_summary", "health_compare", "health_query"},
     "people": {"people_find", "people_keep_in_touch", "people_note"},
-    "grimoire": {"grimoire_get_page", "grimoire_search", "grimoire_append", "grimoire_edit_block", "grimoire_undo_claude", "grimoire_cards_next"},
+    "grimoire": {
+        "grimoire_get_page",
+        "grimoire_search",
+        "grimoire_append",
+        "grimoire_edit_block",
+        "grimoire_undo_claude",
+        "grimoire_cards_next",
+    },
     "hue": {"hue_status", "hue_set_light", "hue_list_home"},
     "eight_sleep": {"eight_sleep_get_me"},
     "eight_sleep_extras": {"eight_sleep_list_alarms", "eight_sleep_pod_status", "eight_sleep_set_bedtime"},
     "reminders": {"reminders_add", "reminders_list_lists"},
     "hevy": {"hevy_api"},
     "hoard": {"hoard_library", "hoard_add", "hoard_set", "hoard_suggest"},
-    "cauldron": {"cauldron_shopping_list", "cauldron_shopping_add", "cauldron_shopping_set", "cauldron_shopping_remove",
-                 "cauldron_recipe_list", "cauldron_recipe_get", "cauldron_recipe_save", "cauldron_recipe_append"},
+    "cauldron": {
+        "cauldron_shopping_list",
+        "cauldron_shopping_add",
+        "cauldron_shopping_set",
+        "cauldron_shopping_remove",
+        "cauldron_recipe_list",
+        "cauldron_recipe_get",
+        "cauldron_recipe_save",
+        "cauldron_recipe_append",
+    },
     "forge": {"forge_list_exercises", "forge_put_routine", "forge_undo_claude"},
     "ledger": {"ledger_summary", "ledger_issues", "ledger_issue", "ledger_create_issue", "ledger_edit_issue"},
     "music": {"music_play", "music_now_playing", "music_set_volume"},
@@ -52,7 +67,9 @@ def test_every_group_has_expectations():
     assert {g.label for g in server.GROUPS} == set(EXPECTED)
 
 
-@pytest.mark.parametrize("g", [g for g in server.GROUPS if g.label not in ("eight_sleep", "forge", "ledger")], ids=lambda g: g.label)
+@pytest.mark.parametrize(
+    "g", [g for g in server.GROUPS if g.label not in ("eight_sleep", "forge", "ledger")], ids=lambda g: g.label
+)
 def test_group_mounts_its_tools(g):
     # (eight_sleep, forge and ledger proxy separately installed servers; their tests are skipped when those are missing.)
     if not ((g.path or HERE) / f"{g.module}.py").exists():
@@ -118,9 +135,11 @@ MEMORY_TOOLS = {"memory_recall", "memory_save", "memory_update"}  # these never 
 
 def served(target):
     """What a client sees: each tool's name and description."""
+
     async def go():
         async with Client(target) as c:
             return {t.name: t.description or "" for t in await c.list_tools()}
+
     return asyncio.run(go())
 
 
@@ -163,11 +182,15 @@ def test_the_reminder_goes_on_copies_so_listing_again_never_stacks_it():
 
     target.add_middleware(server.RecallReminder())
     first, second = served(target), served(target)
-    assert first == second == {
-        "ping": "Answers pong." + server.RECALL_REMINDER,
-        "trailing_blank_lines": "Does a thing." + server.RECALL_REMINDER,  # no blank lines left in front of it
-        "no_description": server.RECALL_REMINDER,
-    }
+    assert (
+        first
+        == second
+        == {
+            "ping": "Answers pong." + server.RECALL_REMINDER,
+            "trailing_blank_lines": "Does a thing." + server.RECALL_REMINDER,  # no blank lines left in front of it
+            "no_description": server.RECALL_REMINDER,
+        }
+    )
     registered = {t.name: t.description for t in asyncio.run(target.list_tools(run_middleware=False))}
     assert registered["ping"] == "Answers pong."  # the registered tool itself was never changed
 
@@ -199,6 +222,7 @@ def test_the_tool_list_file_names_every_mounted_tool(tmp_path, monkeypatch):
         async with Client(target) as c:
             await eventually(path.exists)
             return sorted(t.name for t in await c.list_tools())
+
     served = asyncio.run(go())
     names = json.loads(path.read_text())
     assert names == served and names == sorted(set(names))
@@ -218,6 +242,7 @@ def test_a_new_start_replaces_the_list_an_old_one_wrote(tmp_path, monkeypatch):
     async def go():
         async with Client(target):
             await eventually(lambda: "gone_tool" not in path.read_text())
+
     asyncio.run(go())
     assert "gone_tool" not in json.loads(path.read_text()) and "tv_open_app" in json.loads(path.read_text())
 
@@ -238,6 +263,7 @@ def test_a_tool_list_that_cannot_be_written_never_stops_the_server(tmp_path, mon
                     break
                 await asyncio.sleep(0.01)
             return logged, {t.name for t in await c.list_tools()}
+
     logged, names = asyncio.run(go())
     assert "Tool list not written" in logged and "tv_status" in names  # logged, and the tools still work
 
@@ -264,6 +290,7 @@ def test_a_listing_that_hangs_does_not_hold_up_the_server(tmp_path, monkeypatch)
     @child.tool
     def ping() -> str:
         return "pong"
+
     target = FastMCP("t")
     target.mount(child)
     server.mount_all(target, ())
@@ -271,6 +298,7 @@ def test_a_listing_that_hangs_does_not_hold_up_the_server(tmp_path, monkeypatch)
     async def go():
         async with Client(target) as c:  # starting, working and stopping all go on without the hung listing
             return {t.name for t in await c.list_tools()}
+
     assert asyncio.run(asyncio.wait_for(go(), 10)) == {"ping"}
     assert not path.exists()  # there was nothing to write; the old file, if any, stays
 
@@ -298,6 +326,7 @@ def test_the_tool_list_is_taken_on_the_loop_the_server_runs_on(tmp_path, monkeyp
     @child.tool
     def ping() -> str:
         return "pong"
+
     target = FastMCP("t")
     target.mount(child)
     server.mount_all(target, ())
@@ -306,6 +335,7 @@ def test_the_tool_list_is_taken_on_the_loop_the_server_runs_on(tmp_path, monkeyp
         async with Client(target):
             await eventually(path.exists)
             return asyncio.get_running_loop()
+
     loop = asyncio.run(go())
     assert child.loops and all(seen is loop for seen in child.loops)
     assert json.loads(path.read_text()) == ["ping"]
@@ -315,4 +345,5 @@ def test_mount_all_can_be_called_from_async_code():
     # smoke.py mounts everything from inside its event loop, where asyncio.run can't be used
     async def go():
         return server.mount_all(FastMCP("t"), (server.group("tv"),))
+
     assert asyncio.run(go()) == ["tv"]

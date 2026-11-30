@@ -18,13 +18,23 @@ def db(tmp_path):
     db = hdb.connect(str(tmp_path / "h.db"))
     for n in range(0, 40):
         db.execute("insert into daily values (?,?,?,?)", (d(n), "step_count", 10000 if n >= 7 else 5000, "count"))
-        db.execute("insert into sleep (date, score, duration_min) values (?,?,?)",
-                   (d(n), 70 if n % 2 else 80, 420))
+        db.execute("insert into sleep (date, score, duration_min) values (?,?,?)", (d(n), 70 if n % 2 else 80, 420))
     for n in range(1, 40, 2):  # a workout every other day, so the next day's sleep is 80
-        db.execute("insert into workouts (id, source, date, start, end, type, duration_min, volume_kg, detail)"
-                   " values (?,?,?,?,?,?,?,?,?)", (f"w{n}", "hevy", d(n), d(n) + "T16:00:00-05:00",
-                   d(n) + "T17:00:00-05:00", "Push", 60, 1000,
-                   '[{"title": "Bench Press (Barbell)", "sets": [[80, 5, "normal"], [90, 3, "normal"]]}]'))
+        db.execute(
+            "insert into workouts (id, source, date, start, end, type, duration_min, volume_kg, detail)"
+            " values (?,?,?,?,?,?,?,?,?)",
+            (
+                f"w{n}",
+                "hevy",
+                d(n),
+                d(n) + "T16:00:00-05:00",
+                d(n) + "T17:00:00-05:00",
+                "Push",
+                60,
+                1000,
+                '[{"title": "Bench Press (Barbell)", "sets": [[80, 5, "normal"], [90, 3, "normal"]]}]',
+            ),
+        )
     db.execute("insert into imports values ('apple', ?, 5, null)", (d(0) + "T09:00:00-05:00",))
     db.commit()
     return db
@@ -98,6 +108,7 @@ def test_stale_data_noted(db):
 def test_build_registers_tools(tmp_path):
     hdb.connect(str(tmp_path / "h.db")).close()
     import asyncio
+
     names = {t.name for t in asyncio.run(hm.build(str(tmp_path / "h.db")).list_tools())}
     assert names == {"health_summary", "health_trend", "health_compare", "health_metrics", "health_query"}
 
@@ -105,8 +116,10 @@ def test_build_registers_tools(tmp_path):
 def test_week_without_workouts_shows_zero(tmp_path):
     db = hdb.connect(str(tmp_path / "h.db"))
     for n in range(8, 30, 2):
-        db.execute("insert into workouts (id, source, date, start, end, type, duration_min) values (?,?,?,?,?,?,?)",
-                   (f"w{n}", "hevy", d(n), d(n) + "T16:00:00-05:00", d(n) + "T17:00:00-05:00", "Push", 60))
+        db.execute(
+            "insert into workouts (id, source, date, start, end, type, duration_min) values (?,?,?,?,?,?,?)",
+            (f"w{n}", "hevy", d(n), d(n) + "T16:00:00-05:00", d(n) + "T17:00:00-05:00", "Push", 60),
+        )
     db.commit()
     out = hm.HealthData(db, today=TODAY).summary("week")
     assert "- workouts 0 (usual" in out
@@ -156,6 +169,7 @@ def test_runaway_query_stopped(h, monkeypatch):
 
 def test_missing_database_says_so(tmp_path):
     import asyncio
+
     m = hm.build(str(tmp_path / "none.db"))
     with pytest.raises(Exception, match="No health data"):
         asyncio.run(m.call_tool("health_summary", {}))

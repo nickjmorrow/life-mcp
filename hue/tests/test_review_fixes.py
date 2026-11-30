@@ -1,4 +1,5 @@
 """Findings from the full-control review, each pinned by a test."""
+
 import asyncio
 
 import pytest
@@ -29,6 +30,7 @@ def app_named(fake):
 
 # 1. Names come from the device (what the app shows), not the light's own name.
 
+
 def test_set_light_by_app_name():
     fake = app_named(FakeBridge())
     assert call(fake, "set_light", name="reading lamp", brightness=40) == "Reading lamp: on, 40%"
@@ -47,6 +49,7 @@ def test_old_light_name_no_longer_matches():
 
 # 2. A relative change is applied once, not once for the room and again per colour bulb.
 
+
 def test_brightness_change_with_colour_applied_once():
     fake = FakeBridge()
     call(fake, "set_room", name="living room", brightness_change=-20, color="red")
@@ -56,14 +59,34 @@ def test_brightness_change_with_colour_applied_once():
 
 # 3. update_automation refuses changes it can't make.
 
+
 def with_wake_and_coming_home(fake):
     fake.data["behavior_instance"] += [
-        {"id": "a3", "type": "behavior_instance", "script_id": "sc-wake", "enabled": True, "metadata": {"name": "Wake"},
-         "configuration": {"end_brightness": 100.0, "fade_in_duration": {"seconds": 1800}, "style": "sunrise",
-                           "when": {"recurrence_days": ["monday"], "time_point": {"type": "time", "time": {"hour": 6, "minute": 0}}},
-                           "where": [{"group": {"rid": "r2", "rtype": "room"}}]}},
-        {"id": "a4", "type": "behavior_instance", "script_id": "sc-home", "enabled": True, "metadata": {"name": "Arrive"},
-         "configuration": {"where": [{"group": {"rid": "r1", "rtype": "room"}}]}},
+        {
+            "id": "a3",
+            "type": "behavior_instance",
+            "script_id": "sc-wake",
+            "enabled": True,
+            "metadata": {"name": "Wake"},
+            "configuration": {
+                "end_brightness": 100.0,
+                "fade_in_duration": {"seconds": 1800},
+                "style": "sunrise",
+                "when": {
+                    "recurrence_days": ["monday"],
+                    "time_point": {"type": "time", "time": {"hour": 6, "minute": 0}},
+                },
+                "where": [{"group": {"rid": "r2", "rtype": "room"}}],
+            },
+        },
+        {
+            "id": "a4",
+            "type": "behavior_instance",
+            "script_id": "sc-home",
+            "enabled": True,
+            "metadata": {"name": "Arrive"},
+            "configuration": {"where": [{"group": {"rid": "r1", "rtype": "room"}}]},
+        },
     ]
     return fake
 
@@ -89,27 +112,35 @@ def test_update_wake_time_still_works():
 
 # 4. Rooms: never leave a light without a room.
 
+
 def test_create_room_creates_empty_then_moves():
     fake = FakeBridge()
     call(fake, "create_room", name="Den", lights=["bedside"])
     assert fake.posts == [("room", {"type": "room", "metadata": {"name": "Den", "archetype": "other"}, "children": []})]
-    assert fake.puts == [("room", "r2", {"children": []}),
-                         ("room", "new-room", {"children": [{"rid": "d3", "rtype": "device"}]})]
+    assert fake.puts == [
+        ("room", "r2", {"children": []}),
+        ("room", "new-room", {"children": [{"rid": "d3", "rtype": "device"}]}),
+    ]
 
 
 def test_move_light_puts_it_back_if_adding_fails():
     fake = FakeBridge(failing={"r2"})
     with pytest.raises(ToolError, match="Couldn't add Ceiling to Bedroom; it's back in Living room"):
         call(fake, "move_light", light="ceiling", room="bedroom")
-    assert fake.puts == [("room", "r1", {"children": [{"rid": "d1", "rtype": "device"}]}),
-                         ("room", "r1", {"children": [{"rid": "d1", "rtype": "device"}, {"rid": "d2", "rtype": "device"}]})]
+    assert fake.puts == [
+        ("room", "r1", {"children": [{"rid": "d1", "rtype": "device"}]}),
+        ("room", "r1", {"children": [{"rid": "d1", "rtype": "device"}, {"rid": "d2", "rtype": "device"}]}),
+    ]
 
 
 # 5. Deleting a room or zone says which scenes go with it.
 
+
 def test_delete_room_mentions_scenes():
-    assert call(FakeBridge(), "delete_room", name="living room") == \
-        "Deleted room 'Living room' (2 lights now have no room; its 2 scenes went with it: Read, Relax)"
+    assert (
+        call(FakeBridge(), "delete_room", name="living room")
+        == "Deleted room 'Living room' (2 lights now have no room; its 2 scenes went with it: Read, Relax)"
+    )
 
 
 def test_delete_zone_mentions_no_scenes():
@@ -117,6 +148,7 @@ def test_delete_zone_mentions_no_scenes():
 
 
 # 6. Tools say whether they read, change or destroy.
+
 
 def test_tool_annotations():
     tools = {t.name: t for t in asyncio.run(hue_mcp.mcp.list_tools())}
@@ -129,6 +161,7 @@ def test_tool_annotations():
 
 
 # 7. Automations: no duplicate names; ids work where names can't.
+
 
 def test_create_automation_duplicate_name_refused():
     with pytest.raises(ToolError, match="There's already an automation called 'Morning'"):

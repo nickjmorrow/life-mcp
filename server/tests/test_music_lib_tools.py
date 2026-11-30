@@ -26,6 +26,7 @@ def call(tool, **args):
     async def go():
         async with Client(music_lib_mcp.mcp) as client:
             return (await client.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
@@ -170,16 +171,22 @@ def test_unfavorite_catalog_keeps_a_dislike(fakes):
 
 def test_favorite_reports_partial_failure(fakes):
     _, api, _ = fakes
+
     async def boom(sid, value):
         raise ToolError("Apple Music refused that")
+
     api.rate = boom
     out = call("music_set_favorite", action="favorite", songs=["Rush", "1440111111"])
     assert "Favorited:\n- Rush — Troye Sivan" in out and "Not changed:\n- Windowlicker" in out
 
 
 def test_destructive_tools_need_exact_names(fakes):
-    for tool, extra in (("music_delete_playlist", {"confirm": True}), ("music_remove_from_playlist", {"songs": ["Rush"]}),
-                        ("music_reorder_playlist", {"by": "plays"}), ("music_rename_playlist", {"new_name": "x"})):
+    for tool, extra in (
+        ("music_delete_playlist", {"confirm": True}),
+        ("music_remove_from_playlist", {"songs": ["Rush"]}),
+        ("music_reorder_playlist", {"by": "plays"}),
+        ("music_rename_playlist", {"new_name": "x"}),
+    ):
         with pytest.raises(ToolError, match="No playlist called exactly 'work'"):
             call(tool, playlist="work", **extra)
 
@@ -200,7 +207,7 @@ def test_queue_name_refused(fakes):
 
 def test_remove_matches_the_playlists_own_copy(fakes):
     lib, _, _ = fakes
-    lib.songs_.append(lib_song(6, "Rush", "Troye Sivan", 1))   # second library copy, the one in the playlist
+    lib.songs_.append(lib_song(6, "Rush", "Troye Sivan", 1))  # second library copy, the one in the playlist
     lib.lists["P1"]["songs"] = ["0000000000000006", "0000000000000004"]
     out = call("music_remove_from_playlist", playlist="workout", songs=["Rush"])
     assert lib.lists["P1"]["songs"] == ["0000000000000004"] and "Old list saved" in out
@@ -236,15 +243,16 @@ def test_play_catalog_prefers_the_same_album(fakes):
     assert music.calls[-1][1]["ids"] == ["0000000000000008"]
 
 
-
 def _syncs(lib, api):
     """Adding to the library through the API makes the song show up in Music (as iCloud does)."""
     real = api.add_to_library
+
     async def add(songs=(), albums=(), playlists=()):
         await real(songs, albums, playlists)
         for i, sid in enumerate(songs):
             c = api.catalog[sid]
             lib.songs_.append(lib_song(20 + i, c["name"], c["artist"], album=c["album"], added="2026-10-02T00:00:00Z"))
+
     api.add_to_library = add
 
 
@@ -281,10 +289,22 @@ def test_status_says_which_mac_needs_the_token(fakes, monkeypatch):
 
 def test_versions_in_brackets_are_not_mixed_up(fakes):
     lib, api, _ = fakes
-    api.catalog["1440333333"] = {"id": "1440333333", "type": "songs", "name": "Human Voice (Mixed)",
-                                 "artist": "Four Tet", "album": "Live", "year": "2025"}
-    api.catalog["1440444444"] = {"id": "1440444444", "type": "songs", "name": "Human Voice",
-                                 "artist": "Four Tet", "album": "Live", "year": "2025"}
+    api.catalog["1440333333"] = {
+        "id": "1440333333",
+        "type": "songs",
+        "name": "Human Voice (Mixed)",
+        "artist": "Four Tet",
+        "album": "Live",
+        "year": "2025",
+    }
+    api.catalog["1440444444"] = {
+        "id": "1440444444",
+        "type": "songs",
+        "name": "Human Voice",
+        "artist": "Four Tet",
+        "album": "Live",
+        "year": "2025",
+    }
     lib.songs_.append(lib_song(30, "Human Voice", "Four Tet", album="Live", added="2026-10-01T00:00:00Z"))
     lib.songs_.append(lib_song(31, "Human Voice (Mixed)", "Four Tet", album="Live", added="2026-10-02T00:00:00Z"))
     call("music_add_to_playlist", playlist="workout", songs=["1440444444", "1440333333"])
@@ -315,7 +335,7 @@ def test_duplicate_catalog_ids_added_once(fakes):
 
 def test_song_already_in_library_is_not_added_again(fakes):
     lib, api, _ = fakes
-    out = call("music_create_playlist", name="owned", songs=["1440222222"])   # Idioteque, Kid A: song 4
+    out = call("music_create_playlist", name="owned", songs=["1440222222"])  # Idioteque, Kid A: song 4
     assert not [c for c in api.calls if c[0] == "library"]
     assert lib.calls[-1] == ("create", "owned", ["0000000000000004"], None)
     assert "added to his library" not in out

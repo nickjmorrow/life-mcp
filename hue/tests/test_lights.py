@@ -58,8 +58,10 @@ def test_set_room_colour_and_brightness_mixed():
 def test_set_room_turn_on_dim_note():
     fake = FakeBridge()
     fake.data["grouped_light"][0]["dimming"]["brightness"] = 3.0
-    assert call(fake, "set_room", name="living room", on=True) == \
-        "Living room: on (it came back at 3%; say a brightness to change it)"
+    assert (
+        call(fake, "set_room", name="living room", on=True)
+        == "Living room: on (it came back at 3%; say a brightness to change it)"
+    )
 
 
 def test_set_room_effect():
@@ -123,7 +125,11 @@ def test_signal_colour_count():
 
 def test_set_power_on():
     fake = with_effects(FakeBridge())
-    assert call(fake, "set_power_on", name="living room", preset="last_on_state") == \
-        "Living room: after a power cut, last_on_state (2 lights)"
-    assert fake.puts == [("light", "l1", {"powerup": {"preset": "last_on_state"}}),
-                         ("light", "l2", {"powerup": {"preset": "last_on_state"}})]
+    assert (
+        call(fake, "set_power_on", name="living room", preset="last_on_state")
+        == "Living room: after a power cut, last_on_state (2 lights)"
+    )
+    assert fake.puts == [
+        ("light", "l1", {"powerup": {"preset": "last_on_state"}}),
+        ("light", "l2", {"powerup": {"preset": "last_on_state"}}),
+    ]

@@ -3,6 +3,7 @@
 A person page is a page whose property block (`key:: value` lines, usually the first block) carries `tags:: [[person]]`;
 birthday, phone, email, `keep in touch` and `alias` live on the same block. Notes are ordinary blocks on the page.
 """
+
 import json
 import re
 
@@ -44,6 +45,7 @@ def outline(nodes: list[dict], depth: int = 0) -> list[str]:
 
 class GrimoirePages:
     """The five calls people_data.PeopleData makes of its backend, over the hub graph's `grim`."""
+
     name = "Grimoire"
 
     def __init__(self, run=None):
@@ -57,8 +59,12 @@ class GrimoirePages:
                 continue
             props = parse_props(r.get("props") or "")
             aliases = [a.strip() for a in re.split(r",", props.get("alias", "")) if a.strip()]
-            out[r["id"]] = {"id": r["id"], "title": r["title"], "props": {k: v for k, v in props.items() if k not in ("tags", "alias")},
-                            "aliases": aliases}
+            out[r["id"]] = {
+                "id": r["id"],
+                "title": r["title"],
+                "props": {k: v for k, v in props.items() if k not in ("tags", "alias")},
+                "aliases": aliases,
+            }
         # a page that is another page's alias is the same person, so only the alias's target is listed
         alias_names = {a.lower() for p in out.values() for a in p["aliases"]}
         return [p for p in out.values() if p["title"].lower() not in alias_names]

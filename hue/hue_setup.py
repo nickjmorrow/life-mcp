@@ -1,4 +1,5 @@
 """Home setup tools (rename, move, zones, rooms) and a health check."""
+
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -7,11 +8,48 @@ from hue import HueError, match, match_all
 from hue_common import DESTROY, READ, WRITE, bridge, group_of, light_name, light_names, mcp
 from hue_scenes import find_scene
 
-ARCHETYPES = ("living_room", "kitchen", "dining", "bedroom", "kids_bedroom", "bathroom", "nursery", "recreation",
-              "office", "gym", "hallway", "toilet", "front_door", "garage", "terrace", "garden", "driveway",
-              "carport", "home", "downstairs", "upstairs", "top_floor", "attic", "guest_room", "staircase",
-              "lounge", "man_cave", "computer", "studio", "music", "tv", "reading", "closet", "storage",
-              "laundry_room", "balcony", "porch", "barbecue", "pool", "other")
+ARCHETYPES = (
+    "living_room",
+    "kitchen",
+    "dining",
+    "bedroom",
+    "kids_bedroom",
+    "bathroom",
+    "nursery",
+    "recreation",
+    "office",
+    "gym",
+    "hallway",
+    "toilet",
+    "front_door",
+    "garage",
+    "terrace",
+    "garden",
+    "driveway",
+    "carport",
+    "home",
+    "downstairs",
+    "upstairs",
+    "top_floor",
+    "attic",
+    "guest_room",
+    "staircase",
+    "lounge",
+    "man_cave",
+    "computer",
+    "studio",
+    "music",
+    "tv",
+    "reading",
+    "closet",
+    "storage",
+    "laundry_room",
+    "balcony",
+    "porch",
+    "barbecue",
+    "pool",
+    "other",
+)
 
 
 def _check(name: str, what: str) -> str:
@@ -24,8 +62,10 @@ def _check(name: str, what: str) -> str:
 def _one_light(home, name: str) -> str:
     ids = match_all(name, light_names(home), "light")
     if len(ids) > 1:
-        raise HueError(f"{len(ids)} lights are called '{light_name(home, ids[0])}'. "
-                       "Rename one in the Hue app first, or use identify_light to find them.")
+        raise HueError(
+            f"{len(ids)} lights are called '{light_name(home, ids[0])}'. "
+            "Rename one in the Hue app first, or use identify_light to find them."
+        )
     return ids[0]
 
 
@@ -64,8 +104,9 @@ async def rename(
         light_id = _one_light(home, name)
         device_id = home.lights[light_id]["owner"]["rid"]
         meta = home.devices.get(device_id, {}).get("metadata", {})
-        await bridge().put("device", device_id, {"metadata": {"name": new_name,
-                                                              "archetype": meta.get("archetype", "classic_bulb")}})
+        await bridge().put(
+            "device", device_id, {"metadata": {"name": new_name, "archetype": meta.get("archetype", "classic_bulb")}}
+        )
         # The light keeps its own name (what the app and list_home show); the bridge doesn't sync it.
         await bridge().put("light", light_id, {"metadata": {"name": new_name}})
         old = light_name(home, light_id)
@@ -102,8 +143,10 @@ async def _move_devices(home, devices: list[str], target_id: str, target_devices
 
 
 @mcp.tool(annotations=WRITE)
-async def move_light(light: Annotated[str, Field(description="Light name")],
-                     room: Annotated[str, Field(description="Room to move it to")]) -> str:
+async def move_light(
+    light: Annotated[str, Field(description="Light name")],
+    room: Annotated[str, Field(description="Room to move it to")],
+) -> str:
     """Move a light to another room (a light is in exactly one room; zones are separate).
     It drops out of the old room's scenes."""
     home = await bridge().home()
@@ -126,24 +169,29 @@ async def move_light(light: Annotated[str, Field(description="Light name")],
 
 
 @mcp.tool(annotations=WRITE)
-async def create_zone(name: Annotated[str, Field(description="Zone name")],
-                      lights: Annotated[list[str], Field(description="Lights in the zone (from any rooms)")],
-                      archetype: Annotated[str, Field(description="Icon type; 'other' is fine")] = "other") -> str:
+async def create_zone(
+    name: Annotated[str, Field(description="Zone name")],
+    lights: Annotated[list[str], Field(description="Lights in the zone (from any rooms)")],
+    archetype: Annotated[str, Field(description="Icon type; 'other' is fine")] = "other",
+) -> str:
     """Create a zone: a group of lights across rooms, e.g. 'Reading nook'."""
     name = _check(name, "Zone")
     if archetype not in ARCHETYPES:
         raise HueError(f"Unknown archetype '{archetype}'. Try 'other'.")
     home = await bridge().home()
     ids = _lights(home, lights)
-    await bridge().post("zone", {"type": "zone", "metadata": {"name": name, "archetype": archetype},
-                                 "children": _light_children(ids)})
+    await bridge().post(
+        "zone", {"type": "zone", "metadata": {"name": name, "archetype": archetype}, "children": _light_children(ids)}
+    )
     return f"Created zone '{name}' with {_named(home, ids)}"
 
 
 @mcp.tool(annotations=WRITE)
-async def update_zone(name: Annotated[str, Field(description="Zone name")],
-                      add: Annotated[list[str] | None, Field(description="Lights to add")] = None,
-                      remove: Annotated[list[str] | None, Field(description="Lights to remove")] = None) -> str:
+async def update_zone(
+    name: Annotated[str, Field(description="Zone name")],
+    add: Annotated[list[str] | None, Field(description="Lights to add")] = None,
+    remove: Annotated[list[str] | None, Field(description="Lights to remove")] = None,
+) -> str:
     """Add lights to or remove lights from a zone."""
     if not (add or remove):
         raise HueError("Nothing to change. Give add or remove.")
@@ -179,9 +227,11 @@ async def delete_zone(name: Annotated[str, Field(description="Zone name")]) -> s
 
 
 @mcp.tool(annotations=WRITE)
-async def create_room(name: Annotated[str, Field(description="Room name")],
-                      archetype: Annotated[str, Field(description="Icon type, e.g. 'bedroom', 'office', 'other'")] = "other",
-                      lights: Annotated[list[str] | None, Field(description="Lights to move into it")] = None) -> str:
+async def create_room(
+    name: Annotated[str, Field(description="Room name")],
+    archetype: Annotated[str, Field(description="Icon type, e.g. 'bedroom', 'office', 'other'")] = "other",
+    lights: Annotated[list[str] | None, Field(description="Lights to move into it")] = None,
+) -> str:
     """Create a room, optionally moving lights into it from their current rooms."""
     name = _check(name, "Room")
     if archetype not in ARCHETYPES:
@@ -194,8 +244,9 @@ async def create_room(name: Annotated[str, Field(description="Room name")],
         if device_id not in devices:
             devices.append(device_id)
     # Create it empty first, so a failure can't leave lights without a room.
-    room_id = await bridge().post("room", {"type": "room", "metadata": {"name": name, "archetype": archetype},
-                                           "children": []})
+    room_id = await bridge().post(
+        "room", {"type": "room", "metadata": {"name": name, "archetype": archetype}, "children": []}
+    )
     if devices:
         try:
             await _move_devices(home, devices, room_id, [])
@@ -215,8 +266,11 @@ async def delete_room(name: Annotated[str, Field(description="Room name")]) -> s
     gone = _scenes_gone(home, room)
     await bridge().delete("room", room.id)
     n = len(room.lights)
-    return f"Deleted room '{room.name}' ({n} light{'' if n == 1 else 's'} now {'has' if n == 1 else 'have'} no room" + \
-        (f"; {gone}" if gone else "") + ")"
+    return (
+        f"Deleted room '{room.name}' ({n} light{'' if n == 1 else 's'} now {'has' if n == 1 else 'have'} no room"
+        + (f"; {gone}" if gone else "")
+        + ")"
+    )
 
 
 @mcp.tool(annotations=READ)

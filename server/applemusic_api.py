@@ -5,6 +5,7 @@ Apple developer team) and his Music user token from the one-time sign-in page (a
 Secrets: APPLE_MUSIC_TEAM_ID and APPLE_MUSIC_KEY_ID in ~/.zshrc.local; the key and the user token
 are files in ~/.config/life-mcp/ (600). Results come back as small flat dicts.
 """
+
 import json
 import os
 import time
@@ -21,9 +22,11 @@ CONFIG = Path.home() / ".config" / "life-mcp"
 KEY_FILE = CONFIG / "applemusic_key.p8"
 TOKEN_FILE = CONFIG / "applemusic.json"
 DEV_TOKEN_DAYS = 30
-SIGN_IN = ("sign in on the Mac he's at with `uv run applemusic_signin.py` in ~/Projects/life-mcp/server, then "
-           "`~/Projects/mac-setup/secrets.py push-file ~/.config/life-mcp/applemusic.json` and "
-           "`secrets.py pull` on the connector's Mac")
+SIGN_IN = (
+    "sign in on the Mac he's at with `uv run applemusic_signin.py` in ~/Projects/life-mcp/server, then "
+    "`~/Projects/mac-setup/secrets.py push-file ~/.config/life-mcp/applemusic.json` and "
+    "`secrets.py pull` on the connector's Mac"
+)
 
 
 class AppleMusicError(ToolError):
@@ -32,8 +35,12 @@ class AppleMusicError(ToolError):
 
 def developer_token(team_id: str, key_id: str, key_pem: str, now: float | None = None) -> str:
     now = int(now or time.time())
-    return jwt.encode({"iss": team_id, "iat": now, "exp": now + DEV_TOKEN_DAYS * 86400},
-                      key_pem, algorithm="ES256", headers={"kid": key_id})
+    return jwt.encode(
+        {"iss": team_id, "iat": now, "exp": now + DEV_TOKEN_DAYS * 86400},
+        key_pem,
+        algorithm="ES256",
+        headers={"kid": key_id},
+    )
 
 
 def save_user_token(token: str, path: Path = TOKEN_FILE) -> None:
@@ -78,15 +85,20 @@ def flat(item: dict) -> dict:
         out["catalog_id"] = a["playParams"]["catalogId"]
     if a.get("url"):
         out["url"] = a["url"]
-    desc = (a.get("description") or a.get("editorialNotes") or {})
+    desc = a.get("description") or a.get("editorialNotes") or {}
     if isinstance(desc, dict) and desc.get("short"):
         out["about"] = desc["short"]
     return out
 
 
 class AppleMusic:
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None, token_file: Path = TOKEN_FILE,
-                 key_file: Path = KEY_FILE, env: dict | None = None):
+    def __init__(
+        self,
+        transport: httpx.AsyncBaseTransport | None = None,
+        token_file: Path = TOKEN_FILE,
+        key_file: Path = KEY_FILE,
+        env: dict | None = None,
+    ):
         self._transport = transport
         self._token_file = token_file
         self._key_file = key_file
@@ -97,18 +109,21 @@ class AppleMusic:
     # --- tokens -------------------------------------------------------------------------------
 
     def configured(self) -> bool:
-        return bool(self._env.get("APPLE_MUSIC_TEAM_ID") and self._env.get("APPLE_MUSIC_KEY_ID")
-                    and self._key_file.exists())
+        return bool(
+            self._env.get("APPLE_MUSIC_TEAM_ID") and self._env.get("APPLE_MUSIC_KEY_ID") and self._key_file.exists()
+        )
 
     def dev_token(self) -> str:
         if self._dev and self._dev[1] > time.time() + 86400:
             return self._dev[0]
         if not self.configured():
-            raise AppleMusicError(f"The Apple Music API isn't set up on {HOST} yet (no MusicKit key). "
-                                  "Library tools still work.")
+            raise AppleMusicError(
+                f"The Apple Music API isn't set up on {HOST} yet (no MusicKit key). Library tools still work."
+            )
         now = time.time()
-        token = developer_token(self._env["APPLE_MUSIC_TEAM_ID"], self._env["APPLE_MUSIC_KEY_ID"],
-                                self._key_file.read_text(), now)
+        token = developer_token(
+            self._env["APPLE_MUSIC_TEAM_ID"], self._env["APPLE_MUSIC_KEY_ID"], self._key_file.read_text(), now
+        )
         self._dev = (token, now + DEV_TOKEN_DAYS * 86400)
         return token
 
@@ -130,7 +145,7 @@ class AppleMusic:
             except httpx.HTTPError as e:
                 raise AppleMusicError(f"Couldn't reach Apple Music: {e.__class__.__name__}.")
         if r.status_code == 404 and method == "DELETE":
-            return {}                       # already gone (e.g. clearing a rating that isn't set)
+            return {}  # already gone (e.g. clearing a rating that isn't set)
         detail = ""
         if r.status_code >= 400:
             try:
@@ -139,12 +154,17 @@ class AppleMusic:
                 pass
         if r.status_code == 401:
             self._dev = None
-            raise AppleMusicError(f"Apple Music rejected {HOST}'s developer token (check the MusicKit key and "
-                                  "APPLE_MUSIC_KEY_ID / APPLE_MUSIC_TEAM_ID).")
+            raise AppleMusicError(
+                f"Apple Music rejected {HOST}'s developer token (check the MusicKit key and "
+                "APPLE_MUSIC_KEY_ID / APPLE_MUSIC_TEAM_ID)."
+            )
         if r.status_code == 403:
             # Also what Apple sends for no subscription or a playlist the API may not edit.
-            raise AppleMusicError("Apple Music refused that" + (f" ({detail})" if detail else "")
-                                  + f". If it keeps happening for everything, the sign-in on {HOST} may have expired: {SIGN_IN}.")
+            raise AppleMusicError(
+                "Apple Music refused that"
+                + (f" ({detail})" if detail else "")
+                + f". If it keeps happening for everything, the sign-in on {HOST} may have expired: {SIGN_IN}."
+            )
         if r.status_code == 429:
             raise AppleMusicError("Apple Music says too many requests; try again in a minute.")
         if r.status_code == 404:
@@ -184,12 +204,18 @@ class AppleMusic:
         return [flat(i) for i in data.get("data", [])]
 
     async def artist(self, artist_id: str) -> dict:
-        data = await self._catalog(f"/artists/{artist_id}", views="top-songs,similar-artists,latest-release,full-albums")
+        data = await self._catalog(
+            f"/artists/{artist_id}", views="top-songs,similar-artists,latest-release,full-albums"
+        )
         item = data["data"][0]
         views = item.get("views", {})
-        return {"artist": flat(item),
-                **{k: [flat(i) for i in views.get(k, {}).get("data", [])]
-                   for k in ("top-songs", "similar-artists", "latest-release", "full-albums")}}
+        return {
+            "artist": flat(item),
+            **{
+                k: [flat(i) for i in views.get(k, {}).get("data", [])]
+                for k in ("top-songs", "similar-artists", "latest-release", "full-albums")
+            },
+        }
 
     async def find_artist(self, name: str) -> dict:
         hits = (await self.search(name, ["artists"], 5))["artists"]
@@ -225,8 +251,11 @@ class AppleMusic:
         out, offset = [], 0
         while len(out) < limit:
             page = min(30, limit - len(out))
-            data = await self.request("GET", "/v1/me/recent/played/tracks",
-                                      params={"types": "songs,library-songs", "limit": page, "offset": offset})
+            data = await self.request(
+                "GET",
+                "/v1/me/recent/played/tracks",
+                params={"types": "songs,library-songs", "limit": page, "offset": offset},
+            )
             items = data.get("data", [])
             out += [flat(i) for i in items]
             if len(items) < page:
@@ -239,8 +268,9 @@ class AppleMusic:
         return [flat(i) for i in data.get("data", [])]
 
     async def add_to_library(self, songs: list[str] = (), albums: list[str] = (), playlists: list[str] = ()) -> None:
-        params = {f"ids[{k}]": ",".join(v) for k, v in (("songs", songs), ("albums", albums),
-                                                         ("playlists", playlists)) if v}
+        params = {
+            f"ids[{k}]": ",".join(v) for k, v in (("songs", songs), ("albums", albums), ("playlists", playlists)) if v
+        }
         if params:
             await self.request("POST", "/v1/me/library", params=params)
 
@@ -248,14 +278,18 @@ class AppleMusic:
         out, path = [], "/v1/me/library/playlists?limit=100"
         while path:
             data = await self.request("GET", path)
-            out += [{**flat(i), "editable": (i.get("attributes") or {}).get("canEdit", False)}
-                    for i in data.get("data", [])]
+            out += [
+                {**flat(i), "editable": (i.get("attributes") or {}).get("canEdit", False)} for i in data.get("data", [])
+            ]
             path = data.get("next")
         return out
 
     async def add_to_playlist(self, playlist_id: str, song_ids: list[str]) -> None:
-        await self.request("POST", f"/v1/me/library/playlists/{playlist_id}/tracks",
-                           body={"data": [{"id": i, "type": "songs"} for i in song_ids]})
+        await self.request(
+            "POST",
+            f"/v1/me/library/playlists/{playlist_id}/tracks",
+            body={"data": [{"id": i, "type": "songs"} for i in song_ids]},
+        )
 
     async def create_playlist(self, name: str, song_ids: list[str], description: str | None = None) -> dict:
         body = {"attributes": {"name": name, **({"description": description} if description else {})}}

@@ -7,6 +7,7 @@ there within seconds. Everything Claude writes is logged as author `claude` and 
 Blocks are addressed by their UUID (shown in square brackets in get_page output). Text goes in as Markdown bullets: two spaces
 of indent per level, `[[Page]]` links, `#tags`, `TODO ` tasks.
 """
+
 import asyncio
 import json
 import os
@@ -53,7 +54,9 @@ async def run(*args: str) -> str:
     """Run `grim <args> --graph … --json --author claude`; failures become ToolError."""
     argv = [grim_bin(), *args, "--graph", graph_folder(), "--json", "--author", "claude"]
     try:
-        proc = await asyncio.create_subprocess_exec(*argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        proc = await asyncio.create_subprocess_exec(
+            *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        )
     except FileNotFoundError:
         raise ToolError("grim isn't installed on this Mac (build it from the grimoire repo).")
     try:
@@ -70,11 +73,15 @@ async def run(*args: str) -> str:
 async def refuse_journal_block(block_id: str) -> None:
     """A journal's existing blocks are his raw thoughts: Claude adds new blocks, it doesn't change those."""
     safe = block_id.replace("'", "")
-    out = await run("query", f"SELECT p.kind AS kind FROM blocks b JOIN pages p ON p.id = b.page_id WHERE b.id = '{safe}'")
+    out = await run(
+        "query", f"SELECT p.kind AS kind FROM blocks b JOIN pages p ON p.id = b.page_id WHERE b.id = '{safe}'"
+    )
     rows = json.loads(out)
     if rows and rows[0].get("kind") == "journal":
-        raise ToolError("That block is on a journal page. Nicholas's journal entries stay as he wrote them: add a new block "
-                        "with grimoire_append instead.")
+        raise ToolError(
+            "That block is on a journal page. Nicholas's journal entries stay as he wrote them: add a new block "
+            "with grimoire_append instead."
+        )
 
 
 async def refuse_journal_page(title: str) -> None:
@@ -83,13 +90,20 @@ async def refuse_journal_page(title: str) -> None:
     out = await run("query", f"SELECT kind FROM pages WHERE title_lower = '{safe}'")
     looks_like_journal = safe in ("today", "yesterday") or re.fullmatch(r"\d{4}-\d{2}-\d{2}", safe)
     if looks_like_journal or any(r.get("kind") == "journal" for r in json.loads(out)):
-        raise ToolError("That's a journal page. Nicholas's journal entries stay as he wrote them, so Claude doesn't delete them.")
+        raise ToolError(
+            "That's a journal page. Nicholas's journal entries stay as he wrote them, so Claude doesn't delete them."
+        )
 
 
 # ── reads ────────────────────────────────────────────────────────────────
 
+
 @mcp.tool(annotations=READ)
-async def get_page(title: Annotated[str, Field(description="Page title (any case). A journal date like 2026-10-05 or 'today' also works.")]) -> str:
+async def get_page(
+    title: Annotated[
+        str, Field(description="Page title (any case). A journal date like 2026-10-05 or 'today' also works.")
+    ],
+) -> str:
     """A page and its block tree. Block ids are UUIDs, used by the edit tools."""
     return await run("page", text_arg(title))
 
@@ -107,8 +121,12 @@ async def get_today() -> str:
 
 
 @mcp.tool(annotations=READ)
-async def search(query: Annotated[str, Field(description="Words to find in page titles and block text; the last word matches as a prefix")],
-                 limit: Annotated[int, Field(ge=1, le=200)] = 30) -> str:
+async def search(
+    query: Annotated[
+        str, Field(description="Words to find in page titles and block text; the last word matches as a prefix")
+    ],
+    limit: Annotated[int, Field(ge=1, le=200)] = 30,
+) -> str:
     """Full-text search over page titles and blocks."""
     return await run("search", text_arg(query), "--limit", str(limit))
 
@@ -144,31 +162,47 @@ async def blocks_with_property(key: str, value: str | None = None) -> str:
 
 
 @mcp.tool(annotations=READ)
-async def query(sql: Annotated[str, Field(description="A read-only SELECT. Tables: pages, blocks, links, tags, block_tags, properties, block_props, cards, reviews, ops")]) -> str:
+async def query(
+    sql: Annotated[
+        str,
+        Field(
+            description="A read-only SELECT. Tables: pages, blocks, links, tags, block_tags, properties, block_props, cards, reviews, ops"
+        ),
+    ],
+) -> str:
     """Read-only SQL over the graph database, for questions the other tools can't answer."""
     return await run("query", text_arg(sql))
 
 
 @mcp.tool(annotations=READ)
-async def changes(since: Annotated[str, Field(description="ISO 8601 time or a duration like 2h, 30m, 1d")] = "1d") -> str:
+async def changes(
+    since: Annotated[str, Field(description="ISO 8601 time or a duration like 2h, 30m, 1d")] = "1d",
+) -> str:
     """What changed since a time, and who changed it (me, claude, import, sync)."""
     return await run("changes", "--since", since)
 
 
 # ── writes ───────────────────────────────────────────────────────────────
 
+
 @mcp.tool(annotations=WRITE)
-async def append(target: Annotated[str, Field(description="Page title, a journal date, or 'today'. The page is created if it doesn't exist.")],
-                 markdown: Annotated[str, Field(description="Markdown bullets; indent two spaces per level")]) -> str:
+async def append(
+    target: Annotated[
+        str, Field(description="Page title, a journal date, or 'today'. The page is created if it doesn't exist.")
+    ],
+    markdown: Annotated[str, Field(description="Markdown bullets; indent two spaces per level")],
+) -> str:
     """Add blocks to the end of a page or journal. Returns the new block ids."""
     return await run("append", text_arg(target), text_arg(markdown))
 
 
 @mcp.tool(annotations=WRITE)
-async def insert(markdown: str,
-                 after: Annotated[str | None, Field(description="Block id to insert after (same level)")] = None,
-                 parent: Annotated[str | None, Field(description="Block id to insert under (as its last child)")] = None,
-                 page: Annotated[str | None, Field(description="Page title to add to the end of")] = None) -> str:
+async def insert(
+    markdown: str,
+    after: Annotated[str | None, Field(description="Block id to insert after (same level)")] = None,
+    parent: Annotated[str | None, Field(description="Block id to insert under (as its last child)")] = None,
+    page: Annotated[str | None, Field(description="Page title to add to the end of")] = None,
+) -> str:
     """Insert blocks at a precise place. Give exactly one of after, parent, page."""
     if sum(x is not None for x in (after, parent, page)) != 1:
         raise ToolError("Give exactly one of after, parent or page.")
@@ -180,15 +214,18 @@ async def insert(markdown: str,
 
 
 @mcp.tool(annotations=WRITE)
-async def edit_block(block_id: str, text: Annotated[str, Field(description="The block's new full text (Markdown, one block)")]) -> str:
+async def edit_block(
+    block_id: str, text: Annotated[str, Field(description="The block's new full text (Markdown, one block)")]
+) -> str:
     """Replace one block's text. Refused on journal pages (add a new block instead)."""
     await refuse_journal_block(block_id)
     return await run("edit", block_id, text_arg(text))
 
 
 @mcp.tool(annotations=WRITE)
-async def move_block(block_id: str,
-                     after: str | None = None, parent: str | None = None, page: str | None = None) -> str:
+async def move_block(
+    block_id: str, after: str | None = None, parent: str | None = None, page: str | None = None
+) -> str:
     """Move a block with its children. Give exactly one of after (a block id), parent (a block id) or page (a title). Refused on journals."""
     if sum(x is not None for x in (after, parent, page)) != 1:
         raise ToolError("Give exactly one of after, parent or page.")
@@ -241,12 +278,18 @@ async def undo_claude(last: Annotated[int, Field(ge=1, le=50)] = 1) -> str:
 
 # ── flashcards ───────────────────────────────────────────────────────────
 
+
 @mcp.tool(annotations=READ)
-async def cards_status(page: str | None = None, chapter: Annotated[str | None, Field(description="Text of a parent heading, e.g. 'ch 5'")] = None) -> str:
+async def cards_status(
+    page: str | None = None,
+    chapter: Annotated[str | None, Field(description="Text of a parent heading, e.g. 'ch 5'")] = None,
+) -> str:
     """Flashcards due now, new, and total, optionally for one page or chapter."""
     args = ["cards", "status"]
-    if page: args += ["--page", page]
-    if chapter: args += ["--chapter", chapter]
+    if page:
+        args += ["--page", page]
+    if chapter:
+        args += ["--chapter", chapter]
     return await run(*args)
 
 
@@ -256,12 +299,15 @@ NEXT_DOC = "The next flashcards to study (due first, then new): id, front, back.
 
 # claude.ai often finds this tool by search and never loads the skill, so the skill rides in its description.
 @mcp.tool(annotations=READ, description=skill_tools.describe(NEXT_DOC, CARDS_SKILL))
-async def cards_next(page: str | None = None, chapter: str | None = None,
-                     limit: Annotated[int, Field(ge=1, le=20)] = 1) -> str:
+async def cards_next(
+    page: str | None = None, chapter: str | None = None, limit: Annotated[int, Field(ge=1, le=20)] = 1
+) -> str:
     skill_tools.used(CARDS_SKILL)
     args = ["cards", "next", "--limit", str(limit)]
-    if page: args += ["--page", page]
-    if chapter: args += ["--chapter", chapter]
+    if page:
+        args += ["--page", page]
+    if chapter:
+        args += ["--chapter", chapter]
     return await run(*args)
 
 

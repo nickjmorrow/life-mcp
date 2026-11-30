@@ -3,11 +3,22 @@ import asyncio
 import health_db as hdb
 import health_import as hi
 
-HEVY = {"id": "h1", "title": "Legs", "start_time": "2026-09-01T21:05:00+00:00", "end_time": "2026-09-01T22:00:00+00:00",
-        "exercises": [{"title": "Squat (Barbell)", "sets": [
-            {"type": "warmup", "weight_kg": 20, "reps": 10},
-            {"type": "normal", "weight_kg": 100, "reps": 5},
-            {"type": "normal", "weight_kg": 100, "reps": 5}]}]}
+HEVY = {
+    "id": "h1",
+    "title": "Legs",
+    "start_time": "2026-09-01T21:05:00+00:00",
+    "end_time": "2026-09-01T22:00:00+00:00",
+    "exercises": [
+        {
+            "title": "Squat (Barbell)",
+            "sets": [
+                {"type": "warmup", "weight_kg": 20, "reps": 10},
+                {"type": "normal", "weight_kg": 100, "reps": 5},
+                {"type": "normal", "weight_kg": 100, "reps": 5},
+            ],
+        }
+    ],
+}
 
 
 def test_hevy_import_and_volume(tmp_path):
@@ -29,16 +40,25 @@ def test_hevy_removes_deleted_workouts(tmp_path):
 def test_link_apple_workout_to_overlapping_hevy(tmp_path):
     db = hdb.connect(str(tmp_path / "h.db"))
     hi.import_hevy(db, lambda p: {"page_count": 1, "workouts": [HEVY]})
-    db.execute("insert into workouts (id, source, date, start, end, type) values"
-               " ('a1','apple','2026-09-01','2026-09-01T16:00:00-05:00','2026-09-01T17:05:00-05:00','traditional_strength_training'),"
-               " ('a2','apple','2026-09-01','2026-09-01T06:00:00-05:00','2026-09-01T06:20:00-05:00','running')")
+    db.execute(
+        "insert into workouts (id, source, date, start, end, type) values"
+        " ('a1','apple','2026-09-01','2026-09-01T16:00:00-05:00','2026-09-01T17:05:00-05:00','traditional_strength_training'),"
+        " ('a2','apple','2026-09-01','2026-09-01T06:00:00-05:00','2026-09-01T06:20:00-05:00','running')"
+    )
     assert hi.link_workouts(db) == 1
     assert dict(db.execute("select id, linked_to from workouts where source='apple'")) == {"a1": "h1", "a2": None}
 
 
-DAY = {"day": "2026-09-02", "score": 80, "sleepDuration": 27000, "deepDuration": 3600, "remDuration": 5400,
-       "lightDuration": 18000, "sleepQualityScore": {"hrv": {"current": 55.6}, "heartRate": 52, "respiratoryRate": {"current": 14.7}},
-       "sessions": [{"timeseries": {"tempBedC": [["t", 20.0], ["t", 22.0]], "tempRoomC": [["t", 21.0]]}}]}
+DAY = {
+    "day": "2026-09-02",
+    "score": 80,
+    "sleepDuration": 27000,
+    "deepDuration": 3600,
+    "remDuration": 5400,
+    "lightDuration": 18000,
+    "sleepQualityScore": {"hrv": {"current": 55.6}, "heartRate": 52, "respiratoryRate": {"current": 14.7}},
+    "sessions": [{"timeseries": {"tempBedC": [["t", 20.0], ["t", 22.0]], "tempRoomC": [["t", 21.0]]}}],
+}
 
 
 def test_eight_sleep_import(tmp_path):
@@ -46,9 +66,21 @@ def test_eight_sleep_import(tmp_path):
 
     async def fetch(start, end):
         return [DAY] if start <= DAY["day"] <= end else []
+
     assert asyncio.run(hi.import_eight_sleep(db, fetch, today=hi.dt.date(2026, 9, 28))) == 1
     assert db.execute("select * from sleep").fetchone() == (
-        "2026-09-02", 80, 450.0, 60.0, 90.0, 300.0, 55.6, 52, 14.7, 21.0, 21.0)
+        "2026-09-02",
+        80,
+        450.0,
+        60.0,
+        90.0,
+        300.0,
+        55.6,
+        52,
+        14.7,
+        21.0,
+        21.0,
+    )
 
 
 def test_eight_sleep_windows_from_latest_night(tmp_path):
@@ -59,6 +91,7 @@ def test_eight_sleep_windows_from_latest_night(tmp_path):
     async def fetch(start, end):
         asked.append((start, end))
         return []
+
     asyncio.run(hi.import_eight_sleep(db, fetch, today=hi.dt.date(2026, 9, 28)))
     assert asked == [("2026-09-17", "2026-09-28")]
 

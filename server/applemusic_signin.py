@@ -6,6 +6,7 @@ Apple's popup asks him to allow "Life", and the Music user token is saved to
 
     source ~/.zshrc.local && uv run applemusic_signin.py
 """
+
 import html
 import json
 import os

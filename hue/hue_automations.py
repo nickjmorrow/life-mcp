@@ -1,4 +1,5 @@
 """Automation tools: the Hue app's schedules, wake-ups, go-to-sleep fades and timers."""
+
 import copy
 import re
 from typing import Annotated
@@ -10,10 +11,13 @@ from hue_common import DESTROY, READ, WRITE, bridge, group_of, mcp
 from hue_scenes import find_scene
 
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-DAY_SETS = {"weekdays": DAYS[:5], "weekends": DAYS[5:], "every day": DAYS, "everyday": DAYS,
-            "daily": DAYS, "all": DAYS}
-SCRIPTS = {"schedule": "Schedule", "wake_up": "Basic wake up routine",
-           "go_to_sleep": "Go to sleep routines", "timer": "Timers"}
+DAY_SETS = {"weekdays": DAYS[:5], "weekends": DAYS[5:], "every day": DAYS, "everyday": DAYS, "daily": DAYS, "all": DAYS}
+SCRIPTS = {
+    "schedule": "Schedule",
+    "wake_up": "Basic wake up routine",
+    "go_to_sleep": "Go to sleep routines",
+    "timer": "Timers",
+}
 
 
 def parse_days(days: str | list[str]) -> list[str]:
@@ -57,27 +61,40 @@ def schedule_config(group: Group, recall: dict, time_point: dict, days: list[str
     start: dict = {"time_point": time_point}
     if fade_minutes:
         start["transition"] = {"minutes": fade_minutes}
-    return {"what": [{"group": {"rid": group.id, "rtype": group.kind}, "recall": recall}],
-            "when_extended": {"recurrence_days": days, "start_at": start},
-            "where": _where(group)}
+    return {
+        "what": [{"group": {"rid": group.id, "rtype": group.kind}, "recall": recall}],
+        "when_extended": {"recurrence_days": days, "start_at": start},
+        "where": _where(group),
+    }
 
 
 def wake_up_config(group: Group, time_point: dict, days: list[str], fade_minutes: int, end_brightness: int) -> dict:
-    return {"end_brightness": float(end_brightness), "fade_in_duration": {"seconds": fade_minutes * 60},
-            "style": "sunrise", "when": {"recurrence_days": days, "time_point": time_point},
-            "where": _where(group)}
+    return {
+        "end_brightness": float(end_brightness),
+        "fade_in_duration": {"seconds": fade_minutes * 60},
+        "style": "sunrise",
+        "when": {"recurrence_days": days, "time_point": time_point},
+        "where": _where(group),
+    }
 
 
 def go_to_sleep_config(group: Group, time_point: dict, days: list[str], fade_minutes: int) -> dict:
-    return {"end_state": "turn_off", "fade_out_duration": {"seconds": fade_minutes * 60}, "style": "basic",
-            "when": {"recurrence_days": days, "time_point": time_point}, "where": _where(group)}
+    return {
+        "end_state": "turn_off",
+        "fade_out_duration": {"seconds": fade_minutes * 60},
+        "style": "basic",
+        "when": {"recurrence_days": days, "time_point": time_point},
+        "where": _where(group),
+    }
 
 
 def timer_config(group: Group, minutes: int, then_recall: dict) -> dict:
     """then_recall is a scene or the off recipe; the bridge requires `what` (docs/bridge-formats.md)."""
-    return {"duration": {"seconds": minutes * 60},
-            "what": [{"group": {"rid": group.id, "rtype": group.kind}, "recall": then_recall}],
-            "where": _where(group)}
+    return {
+        "duration": {"seconds": minutes * 60},
+        "what": [{"group": {"rid": group.id, "rtype": group.kind}, "recall": then_recall}],
+        "where": _where(group),
+    }
 
 
 # ── Reading automations back ──────────────────────────────────────────────
@@ -96,7 +113,9 @@ def _days_text(days: list[str]) -> str:
 
 def _when(cfg: dict) -> tuple[dict | None, list[str]]:
     if "when_extended" in cfg:
-        return cfg["when_extended"].get("start_at", {}).get("time_point"), cfg["when_extended"].get("recurrence_days", [])
+        return cfg["when_extended"].get("start_at", {}).get("time_point"), cfg["when_extended"].get(
+            "recurrence_days", []
+        )
     if "when" in cfg:
         return cfg["when"].get("time_point"), cfg["when"].get("recurrence_days", [])
     return None, []
@@ -120,8 +139,11 @@ def describe_automation(home, inst: dict) -> str:
     parts = []
     for what in cfg.get("what", []):
         recall = what.get("recall", {})
-        target = home.scenes.get(recall.get("rid"), {}).get("metadata", {}).get("name") \
-            if recall.get("rtype") == "scene" else "off"
+        target = (
+            home.scenes.get(recall.get("rid"), {}).get("metadata", {}).get("name")
+            if recall.get("rtype") == "scene"
+            else "off"
+        )
         parts.append(f"{_group_name(home, what['group']['rid'])} → {target}")
     if not parts:
         parts = [_group_name(home, w["group"]["rid"]) for w in cfg.get("where", [])]
@@ -173,11 +195,20 @@ def _name(name: str) -> str:
 async def _create(home, key: str, name: str, cfg: dict) -> None:
     for a in home.automations.values():
         if normalize(a["metadata"]["name"]) == normalize(name):
-            raise HueError(f"There's already an automation called '{a['metadata']['name'].strip()}'. "
-                           "Use update_automation, or pick another name.")
-    await bridge().post("behavior_instance", {"type": "behavior_instance", "script_id": _script_id(home, key),
-                                              "enabled": True, "metadata": {"name": _name(name)},
-                                              "configuration": cfg})
+            raise HueError(
+                f"There's already an automation called '{a['metadata']['name'].strip()}'. "
+                "Use update_automation, or pick another name."
+            )
+    await bridge().post(
+        "behavior_instance",
+        {
+            "type": "behavior_instance",
+            "script_id": _script_id(home, key),
+            "enabled": True,
+            "metadata": {"name": _name(name)},
+            "configuration": cfg,
+        },
+    )
 
 
 AutoName = Annotated[str, Field(description="Automation name")]
@@ -190,9 +221,11 @@ Days = Annotated[str | list[str], Field(description="'weekdays', 'weekends', 'ev
 async def list_automations() -> str:
     """Every Hue automation: what it does, when, and whether it's on."""
     home = await bridge().home()
-    lines = [f"{a['metadata']['name'].strip()} [{_script_name(home, a)}, {'on' if a.get('enabled') else 'off'}]: "
-             f"{describe_automation(home, a)} [id {i}]"
-             for i, a in sorted(home.automations.items(), key=lambda x: x[1]["metadata"]["name"])]
+    lines = [
+        f"{a['metadata']['name'].strip()} [{_script_name(home, a)}, {'on' if a.get('enabled') else 'off'}]: "
+        f"{describe_automation(home, a)} [id {i}]"
+        for i, a in sorted(home.automations.items(), key=lambda x: x[1]["metadata"]["name"])
+    ]
     return "\n".join(lines) or "No automations are set up."
 
 
@@ -207,9 +240,11 @@ async def set_automation_enabled(name: AutoName, enabled: Annotated[bool, Field(
 
 @mcp.tool(annotations=WRITE)
 async def create_schedule(
-    name: AutoName, room: RoomName,
+    name: AutoName,
+    room: RoomName,
     scene: Annotated[str, Field(description="Scene in that room to turn on, or 'off'")],
-    at: At, days: Days,
+    at: At,
+    days: Days,
     fade_minutes: Annotated[int | None, Field(ge=1, le=60, description="Fade in over this many minutes")] = None,
 ) -> str:
     """Create a schedule: at a time (or sunset/sunrise) on chosen days, set a room to a scene or off."""
@@ -225,7 +260,10 @@ async def create_schedule(
 
 @mcp.tool(annotations=WRITE)
 async def create_wake_up(
-    name: AutoName, room: RoomName, at: At, days: Days,
+    name: AutoName,
+    room: RoomName,
+    at: At,
+    days: Days,
     fade_minutes: Annotated[int, Field(ge=1, le=60, description="Sunrise fade length")] = 30,
     end_brightness: Annotated[int, Field(ge=1, le=100, description="Brightness at the end")] = 100,
 ) -> str:
@@ -234,13 +272,18 @@ async def create_wake_up(
     group = group_of(home, room)
     tp = parse_at(at)
     await _create(home, "wake_up", name, wake_up_config(group, tp, parse_days(days), fade_minutes, end_brightness))
-    return f"Created wake-up '{name.strip()}': {group.name} {_at_text(tp)} {_days_text(parse_days(days))}, " \
-           f"{fade_minutes} min sunrise"
+    return (
+        f"Created wake-up '{name.strip()}': {group.name} {_at_text(tp)} {_days_text(parse_days(days))}, "
+        f"{fade_minutes} min sunrise"
+    )
 
 
 @mcp.tool(annotations=WRITE)
 async def create_go_to_sleep(
-    name: AutoName, room: RoomName, at: At, days: Days,
+    name: AutoName,
+    room: RoomName,
+    at: At,
+    days: Days,
     fade_minutes: Annotated[int, Field(ge=1, le=60, description="Fade-out length")] = 30,
 ) -> str:
     """Create a go-to-sleep: lights in a room fade out at a time on chosen days."""
@@ -248,13 +291,16 @@ async def create_go_to_sleep(
     group = group_of(home, room)
     tp = parse_at(at)
     await _create(home, "go_to_sleep", name, go_to_sleep_config(group, tp, parse_days(days), fade_minutes))
-    return f"Created go-to-sleep '{name.strip()}': {group.name} {_at_text(tp)} {_days_text(parse_days(days))}, " \
-           f"{fade_minutes} min fade"
+    return (
+        f"Created go-to-sleep '{name.strip()}': {group.name} {_at_text(tp)} {_days_text(parse_days(days))}, "
+        f"{fade_minutes} min fade"
+    )
 
 
 @mcp.tool(annotations=WRITE)
 async def create_timer(
-    name: AutoName, room: RoomName,
+    name: AutoName,
+    room: RoomName,
     minutes: Annotated[int, Field(ge=1, le=1440, description="Minutes from now")],
     then: Annotated[str, Field(description="'off', or a scene in that room")] = "off",
 ) -> str:
@@ -283,8 +329,10 @@ async def update_automation(
     label = inst["metadata"]["name"].strip()
     script = _script_name(home, inst)
     if script not in SCRIPTS.values():
-        raise HueError(f"'{label}' is a {script} automation; change it in the Hue app "
-                       "(set_automation_enabled still switches it on or off).")
+        raise HueError(
+            f"'{label}' is a {script} automation; change it in the Hue app "
+            "(set_automation_enabled still switches it on or off)."
+        )
     cfg = copy.deepcopy(inst.get("configuration", {}))
     if scene and not cfg.get("what"):
         raise HueError(f"'{label}' has no scene to change.")

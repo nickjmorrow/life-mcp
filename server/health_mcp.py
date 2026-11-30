@@ -3,6 +3,7 @@
 Reads the health database (health_db.DB_PATH, filled hourly by health_import.py) through a read-only
 connection. HealthData holds the logic; build() wraps it as FastMCP tools.
 """
+
 import datetime as dt
 import json
 import os
@@ -22,18 +23,42 @@ import host
 
 TZ = ZoneInfo(host.TIMEZONE)
 KG_TO_LB = 2.20462
-SLEEP_COLS = {"score", "duration_min", "deep_min", "rem_min", "light_min", "hrv", "resting_hr", "resp_rate",
-              "bed_temp_c", "room_temp_c"}
+SLEEP_COLS = {
+    "score",
+    "duration_min",
+    "deep_min",
+    "rem_min",
+    "light_min",
+    "hrv",
+    "resting_hr",
+    "resp_rate",
+    "bed_temp_c",
+    "room_temp_c",
+}
 ALIASES = {
-    "sleep": ("sleep", "score"), "sleep score": ("sleep", "score"), "sleep duration": ("sleep", "duration_min"),
-    "time asleep": ("sleep", "duration_min"), "deep sleep": ("sleep", "deep_min"), "rem sleep": ("sleep", "rem_min"),
-    "sleep hrv": ("sleep", "hrv"), "sleeping heart rate": ("sleep", "resting_hr"), "breathing rate": ("sleep", "resp_rate"),
-    "bed temperature": ("sleep", "bed_temp_c"), "room temperature": ("sleep", "room_temp_c"),
-    "workouts": ("workouts", "count"), "workout minutes": ("workouts", "minutes"), "training volume": ("workouts", "volume_lb"),
-    "steps": ("daily", "step_count"), "active energy": ("daily", "active_energy"),
-    "exercise minutes": ("daily", "apple_exercise_time"), "resting heart rate": ("daily", "resting_heart_rate"),
-    "hrv": ("daily", "heart_rate_variability"), "heart rate": ("daily", "heart_rate"),
-    "weight": ("daily", "weight_body_mass"), "body fat": ("daily", "body_fat_percentage"), "vo2 max": ("daily", "vo2_max"),
+    "sleep": ("sleep", "score"),
+    "sleep score": ("sleep", "score"),
+    "sleep duration": ("sleep", "duration_min"),
+    "time asleep": ("sleep", "duration_min"),
+    "deep sleep": ("sleep", "deep_min"),
+    "rem sleep": ("sleep", "rem_min"),
+    "sleep hrv": ("sleep", "hrv"),
+    "sleeping heart rate": ("sleep", "resting_hr"),
+    "breathing rate": ("sleep", "resp_rate"),
+    "bed temperature": ("sleep", "bed_temp_c"),
+    "room temperature": ("sleep", "room_temp_c"),
+    "workouts": ("workouts", "count"),
+    "workout minutes": ("workouts", "minutes"),
+    "training volume": ("workouts", "volume_lb"),
+    "steps": ("daily", "step_count"),
+    "active energy": ("daily", "active_energy"),
+    "exercise minutes": ("daily", "apple_exercise_time"),
+    "resting heart rate": ("daily", "resting_heart_rate"),
+    "hrv": ("daily", "heart_rate_variability"),
+    "heart rate": ("daily", "heart_rate"),
+    "weight": ("daily", "weight_body_mass"),
+    "body fat": ("daily", "body_fat_percentage"),
+    "vo2 max": ("daily", "vo2_max"),
 }
 # (domain, label, metric, how to combine a period: avg per day / total / last, format)
 SUMMARY = [
@@ -61,7 +86,12 @@ ROW_LIMIT = 500
 QUERY_SECONDS = 10
 UNITS = {"day": 1, "week": 7, "month": 30}
 # health_query may only read: SQLite asks this for every action a statement takes.
-READ_ACTIONS = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, getattr(sqlite3, "SQLITE_RECURSIVE", 33)}
+READ_ACTIONS = {
+    sqlite3.SQLITE_SELECT,
+    sqlite3.SQLITE_READ,
+    sqlite3.SQLITE_FUNCTION,
+    getattr(sqlite3, "SQLITE_RECURSIVE", 33),
+}
 
 
 def _authorize(action, arg1, arg2, dbname, source):
@@ -79,6 +109,7 @@ def parse_period(period: str) -> tuple[int, str]:
         raise ToolError("period must be week, month, or like '10 days', '2 weeks', '3 months'.")
     days = int(m[1]) * UNITS[m[2]]
     return days, f"last {days} days"
+
 
 INSTRUCTIONS = (
     " The health_* tools answer questions about Nicholas's health data across Apple Health, Hevy and"
@@ -141,18 +172,26 @@ class HealthData:
     def series(self, name: str, start: str, end: str) -> dict[str, float]:
         kind, key = self.resolve(name)
         if kind == "daily":
-            rows = self.db.execute("select date, value from daily where metric=? and date between ? and ?", (key, start, end))
+            rows = self.db.execute(
+                "select date, value from daily where metric=? and date between ? and ?", (key, start, end)
+            )
         elif kind == "sleep":
-            rows = self.db.execute(f"select date, {key} from sleep where {key} is not null and date between ? and ?", (start, end))
+            rows = self.db.execute(
+                f"select date, {key} from sleep where {key} is not null and date between ? and ?", (start, end)
+            )
         elif kind == "workouts":
-            expr = {"count": "count(*)", "minutes": "sum(duration_min)", "volume_lb": f"sum(volume_kg) * {KG_TO_LB}"}[key]
+            expr = {"count": "count(*)", "minutes": "sum(duration_min)", "volume_lb": f"sum(volume_kg) * {KG_TO_LB}"}[
+                key
+            ]
             where = "linked_to is null" + (" and source='hevy'" if key == "volume_lb" else "")
-            rows = self.db.execute(f"select date, {expr} from workouts where {where} and date between ? and ? group by date",
-                                   (start, end))
+            rows = self.db.execute(
+                f"select date, {expr} from workouts where {where} and date between ? and ? group by date", (start, end)
+            )
         else:  # exercise: heaviest set that day, in lb
             out = {}
-            for date, detail in self.db.execute("select date, detail from workouts where source='hevy' and date between ? and ?",
-                                                (start, end)):
+            for date, detail in self.db.execute(
+                "select date, detail from workouts where source='hevy' and date between ? and ?", (start, end)
+            ):
                 for e in json.loads(detail or "[]"):
                     if e["title"] == key:
                         top = max((s[0] or 0 for s in e["sets"]), default=0) * KG_TO_LB
@@ -162,7 +201,9 @@ class HealthData:
 
     # ── tools ────────────────────────────────────────────────────────
 
-    def _combine(self, values: dict[str, float], how: str, metric: str | None = None, end: str | None = None) -> float | None:
+    def _combine(
+        self, values: dict[str, float], how: str, metric: str | None = None, end: str | None = None
+    ) -> float | None:
         if not values:
             # No workouts in a period is a real 0, as long as there's any history before it.
             if how == "total" and metric and end and self.series(metric, "0000-01-01", end):
@@ -176,8 +217,10 @@ class HealthData:
 
     def _freshness(self) -> list[str]:
         notes = []
-        newest = {"apple health": self.db.execute("select max(date) from daily").fetchone()[0],
-                  "eight sleep": self.db.execute("select max(date) from sleep").fetchone()[0]}
+        newest = {
+            "apple health": self.db.execute("select max(date) from daily").fetchone()[0],
+            "eight sleep": self.db.execute("select max(date) from sleep").fetchone()[0],
+        }
         for src, day in newest.items():
             if day and (self.today - dt.date.fromisoformat(day)).days > STALE_DAYS:
                 notes.append(f"{src} data is {(self.today - dt.date.fromisoformat(day)).days} days old (newest {day})")
@@ -239,8 +282,10 @@ class HealthData:
             s = {w: sum(v) if total else sum(v) / len(v) for w, v in weeks.items()}
         items = sorted(s.items())
         vals = [v for _, v in items]
-        lines = [f"{metric} by {bucket}, {start}..{end}: average {_num(sum(vals) / len(vals))},"
-                 f" min {_num(min(vals))}, max {_num(max(vals))}"]
+        lines = [
+            f"{metric} by {bucket}, {start}..{end}: average {_num(sum(vals) / len(vals))},"
+            f" min {_num(min(vals))}, max {_num(max(vals))}"
+        ]
         if len(items) > 1:
             jumps = [(abs(b[1] - a[1]), a, b) for a, b in zip(items, items[1:])]
             _, a, b = max(jumps)
@@ -260,8 +305,11 @@ class HealthData:
             if not other:
                 raise ToolError(f"No data for {split[6:]}.")
             med = statistics.median(other.values())
-            return f"{split[6:]} above {_num(med)}", f"{split[6:]} at or below {_num(med)}", \
-                lambda d: None if d not in other else other[d] > med
+            return (
+                f"{split[6:]} above {_num(med)}",
+                f"{split[6:]} at or below {_num(med)}",
+                lambda d: None if d not in other else other[d] > med,
+            )
         if split.split(":")[0] == "workout":
             want = split[8:].lower()
             rows = self.db.execute("select date, type from workouts where linked_to is null").fetchall()
@@ -270,7 +318,9 @@ class HealthData:
             return "workout days", "rest days", lambda d: None if first is None or d < first else d in days
         raise ToolError("split must be workout, workout:<type>, weekday, date:YYYY-MM-DD or above:<metric>.")
 
-    def compare(self, metric: str, split: str, lag_days: int = 0, start: str | None = None, end: str | None = None) -> str:
+    def compare(
+        self, metric: str, split: str, lag_days: int = 0, start: str | None = None, end: str | None = None
+    ) -> str:
         s = self.series(metric, start or "0000-01-01", end or self.today.isoformat())
         label_a, label_b, test = self._split(split)
         a, b = [], []
@@ -283,8 +333,10 @@ class HealthData:
         if not a or not b:
             return f"Not enough data to compare {metric} by {split}: {len(a)} vs {len(b)} days."
         ma, mb = sum(a) / len(a), sum(b) / len(b)
-        out = (f"{metric} {prefix}{label_a}: {_num(ma)} (n={len(a)}); {prefix}{label_b}: {_num(mb)} (n={len(b)});"
-               f" difference {'+' if ma >= mb else '-'}{_num(abs(ma - mb))}")
+        out = (
+            f"{metric} {prefix}{label_a}: {_num(ma)} (n={len(a)}); {prefix}{label_b}: {_num(mb)} (n={len(b)});"
+            f" difference {'+' if ma >= mb else '-'}{_num(abs(ma - mb))}"
+        )
         if min(len(a), len(b)) < MIN_GROUP:
             out += f"\nnote: too few days in one group (<{MIN_GROUP}) to mean much."
         return out
@@ -292,11 +344,14 @@ class HealthData:
     def metrics(self) -> str:
         lines = ["daily metrics (Apple Health):"]
         for m, first, last, unit in self.db.execute(
-                "select metric, min(date), max(date), max(unit) from daily group by metric order by metric"):
+            "select metric, min(date), max(date), max(unit) from daily group by metric order by metric"
+        ):
             lines.append(f"- {m} ({unit}) {first}..{last}")
         first, last = self.db.execute("select min(date), max(date) from sleep").fetchone()
         if first:
-            lines.append(f"sleep (Eight Sleep) {first}..{last}: " + ", ".join(k for k, v in ALIASES.items() if v[0] == "sleep"))
+            lines.append(
+                f"sleep (Eight Sleep) {first}..{last}: " + ", ".join(k for k, v in ALIASES.items() if v[0] == "sleep")
+            )
         lines.append("workouts (Hevy + Apple): workouts, workout minutes, training volume")
         ex = self._exercises()
         if ex:
@@ -347,7 +402,9 @@ def build(db_path: str = hdb.DB_PATH) -> FastMCP:
         metric: Annotated[str, Field(description="e.g. 'sleep score', 'resting heart rate', 'steps', 'bench press'")],
         start: Annotated[str | None, Field(description="YYYY-MM-DD; default 90 days ago")] = None,
         end: Annotated[str | None, Field(description="YYYY-MM-DD; default today")] = None,
-        bucket: Annotated[Literal["day", "week"] | None, Field(description="default: day, or week past 60 days")] = None,
+        bucket: Annotated[
+            Literal["day", "week"] | None, Field(description="default: day, or week past 60 days")
+        ] = None,
     ) -> str:
         """One metric over time with average, min, max and the biggest change."""
         return data().trend(metric, start, end, bucket)
@@ -355,7 +412,9 @@ def build(db_path: str = hdb.DB_PATH) -> FastMCP:
     @mcp.tool(annotations=READ)
     def health_compare(
         metric: Annotated[str, Field(description="What to compare, e.g. 'sleep score'")],
-        split: Annotated[str, Field(description="workout | workout:<type> | weekday | date:YYYY-MM-DD | above:<metric>")],
+        split: Annotated[
+            str, Field(description="workout | workout:<type> | weekday | date:YYYY-MM-DD | above:<metric>")
+        ],
         lag_days: Annotated[int, Field(ge=0, le=7, description="1 = the next day, e.g. sleep after gym days")] = 0,
         start: Annotated[str | None, Field(description="YYYY-MM-DD")] = None,
         end: Annotated[str | None, Field(description="YYYY-MM-DD")] = None,
@@ -369,7 +428,11 @@ def build(db_path: str = hdb.DB_PATH) -> FastMCP:
         return data().metrics()
 
     @mcp.tool(annotations=READ)
-    def health_query(sql: Annotated[str, Field(description="One read-only SELECT over tables daily, partials, workouts, sleep, imports")]) -> str:
+    def health_query(
+        sql: Annotated[
+            str, Field(description="One read-only SELECT over tables daily, partials, workouts, sleep, imports")
+        ],
+    ) -> str:
         """Read-only SQL for questions the other health tools don't cover (max 500 rows)."""
         return data().query(sql)
 

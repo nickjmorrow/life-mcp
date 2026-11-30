@@ -37,6 +37,7 @@ class FakePairing:
 
 def setup(monkeypatch, tmp_path, fail_airplay=False):
     from pyatv.const import Protocol
+
     out = tmp_path / "appletv.json"
     monkeypatch.setattr(pair_appletv, "OUT", str(out))
     monkeypatch.setattr(pair_appletv, "WAIT_S", 2)
@@ -46,6 +47,7 @@ def setup(monkeypatch, tmp_path, fail_airplay=False):
 
     async def pair(conf, proto, loop, name=None):
         return FakePairing(proto, fail_airplay and proto == Protocol.AirPlay)
+
     monkeypatch.setattr(pair_appletv.pyatv, "scan", scan)
     monkeypatch.setattr(pair_appletv.pyatv, "pair", pair)
     return out

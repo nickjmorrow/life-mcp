@@ -11,11 +11,26 @@ from fake_eightsleep import FakeAPI, make_api
 def fake(tmp_path):
     f = FakeAPI()
     f.routes[("GET", "client:/users/U1/current-device")] = (200, {"id": "D1", "side": "solo", "specialization": "pod"})
-    f.routes[("GET", "client:/devices/D1")] = (200, {"result": {
-        "online": True, "hasWater": True, "needsPriming": False, "priming": False, "lastPrime": "2026-09-20T10:00:00Z",
-        "firmwareVersion": "2.5.1", "firmwareUpdating": False, "leftHeatingLevel": -70, "leftTargetHeatingLevel": -73}})
-    f.routes[("GET", "client:/users/U1/trends")] = (200, {"days": [
-        {"day": "2026-09-26", "presenceStart": "2026-09-26T22:30:00Z"}]})
+    f.routes[("GET", "client:/devices/D1")] = (
+        200,
+        {
+            "result": {
+                "online": True,
+                "hasWater": True,
+                "needsPriming": False,
+                "priming": False,
+                "lastPrime": "2026-09-20T10:00:00Z",
+                "firmwareVersion": "2.5.1",
+                "firmwareUpdating": False,
+                "leftHeatingLevel": -70,
+                "leftTargetHeatingLevel": -73,
+            }
+        },
+    )
+    f.routes[("GET", "client:/users/U1/trends")] = (
+        200,
+        {"days": [{"day": "2026-09-26", "presenceStart": "2026-09-26T22:30:00Z"}]},
+    )
     eightsleep_mcp._api = make_api(tmp_path, f)
     return f
 
@@ -24,6 +39,7 @@ def call(tool, **args):
     async def go():
         async with Client(eightsleep_mcp.mcp) as client:
             return (await client.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
@@ -36,15 +52,18 @@ def test_pod_status(fake):
 
 
 def test_pod_status_needs_water(fake):
-    fake.routes[("GET", "client:/devices/D1")] = (200, {"result": {"online": True, "hasWater": False,
-                                                                     "needsPriming": True, "priming": False}})
+    fake.routes[("GET", "client:/devices/D1")] = (
+        200,
+        {"result": {"online": True, "hasWater": False, "needsPriming": True, "priming": False}},
+    )
     assert "Water: LOW — add water, then prime" in call("eight_sleep_pod_status")
 
 
 def test_prime(fake):
     assert call("eight_sleep_prime") == "Priming started; it takes a while and is noisy"
-    assert fake.api_calls("POST") == [("POST", "app:/v1/devices/D1/priming/tasks",
-                                       {"notifications": {"users": ["U1"], "meta": "fill_pod"}})]
+    assert fake.api_calls("POST") == [
+        ("POST", "app:/v1/devices/D1/priming/tasks", {"notifications": {"users": ["U1"], "meta": "fill_pod"}})
+    ]
 
 
 def test_prime_already_running(fake):

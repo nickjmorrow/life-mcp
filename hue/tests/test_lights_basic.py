@@ -113,6 +113,7 @@ def test_all_off():
 
 def test_bridge_down_reaches_claude_in_plain_words():
     import httpx
+
     with pytest.raises(ToolError, match="Can't reach the Hue Bridge"):
         call(FakeBridge(error=httpx.ConnectError("down")), "list_home")
 

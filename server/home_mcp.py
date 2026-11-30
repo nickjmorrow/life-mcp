@@ -9,6 +9,7 @@ Home through Life Home. The connector makes the secret on first use in ~/.config
 (600); Life Home, though sandboxed, may read exactly that file (a read-only sandbox exception in its
 entitlements) and refuses requests without it.
 """
+
 import os
 import re
 import secrets
@@ -85,8 +86,7 @@ def _label(a: dict) -> str:
 
 def _find(items: list[dict], name: str, kind: str, label=lambda x: x["name"]) -> dict:
     key = _norm(name)
-    for rule in (lambda x: _norm(label(x)) == key, lambda x: _norm(x["name"]) == key,
-                 lambda x: key in _norm(label(x))):
+    for rule in (lambda x: _norm(label(x)) == key, lambda x: _norm(x["name"]) == key, lambda x: key in _norm(label(x))):
         found = [x for x in items if rule(x)]
         if len(found) == 1:
             return found[0]
@@ -101,13 +101,11 @@ HIDDEN = {"custom", "identify", "name", "serial number", "hardware version"}
 def _chars(accessory: dict) -> list[dict]:
     """The accessory's settings and readings, each with a `label`: its name, or, when two services
     share a name (the camera's speaker and microphone "Volume"), the service type plus the name."""
-    found = [(s, c) for s in accessory["services"] for c in s["characteristics"]
-             if _norm(c["name"]) not in HIDDEN]
+    found = [(s, c) for s in accessory["services"] for c in s["characteristics"] if _norm(c["name"]) not in HIDDEN]
     counts: dict[str, int] = {}
     for _, c in found:
         counts[_norm(c["name"])] = counts.get(_norm(c["name"]), 0) + 1
-    return [{**c, "label": f"{s['type']} {c['name']}" if counts[_norm(c["name"])] > 1 else c["name"]}
-            for s, c in found]
+    return [{**c, "label": f"{s['type']} {c['name']}" if counts[_norm(c["name"])] > 1 else c["name"]} for s, c in found]
 
 
 def _show(c: dict) -> str:
@@ -163,11 +161,15 @@ def _coerce(c: dict, value):
 async def home_list() -> str:
     """Everything in Apple Home: accessories by room with their state, scenes, and automations."""
     home = await _home()
-    lines = [f"{a['room']}: {a['name']} ({a['category']}): {_summary(a)}"
-             for a in sorted(home["accessories"], key=lambda a: (a["room"], a["name"]))]
+    lines = [
+        f"{a['room']}: {a['name']} ({a['category']}): {_summary(a)}"
+        for a in sorted(home["accessories"], key=lambda a: (a["room"], a["name"]))
+    ]
     lines.append("Scenes: " + (", ".join(s["name"] for s in home["scenes"]) or "none"))
-    lines.append("Automations: " + (", ".join(f"{t['name']} ({'on' if t['enabled'] else 'off'})"
-                                              for t in home["automations"]) or "none"))
+    lines.append(
+        "Automations: "
+        + (", ".join(f"{t['name']} ({'on' if t['enabled'] else 'off'})" for t in home["automations"]) or "none")
+    )
     return "\n".join(lines)
 
 
@@ -214,9 +216,14 @@ async def home_list_automations() -> str:
     lines = []
     for t in (await _home())["automations"]:
         does = t.get("scenes", []) + t.get("actions", [])
-        lines.append(f"{t['name']}: {'on' if t['enabled'] else 'off'}"
-                     + (f" — runs {'; '.join(does)}" if does else " — its actions aren't visible to Life Home"
-                        " (e.g. HomePod media; edit it in the Home app)"))
+        lines.append(
+            f"{t['name']}: {'on' if t['enabled'] else 'off'}"
+            + (
+                f" — runs {'; '.join(does)}"
+                if does
+                else " — its actions aren't visible to Life Home (e.g. HomePod media; edit it in the Home app)"
+            )
+        )
     return "\n".join(lines) or "No automations."
 
 
@@ -238,7 +245,6 @@ async def home_motion(room: Annotated[str | None, Field(description="Room, or om
             continue
         for c in _chars(a):
             if _norm(c["name"]) in ("motion detected", "occupancy detected"):
-                state = "not reachable" if not a["reachable"] else \
-                    ("motion detected" if c["value"] else "no motion")
+                state = "not reachable" if not a["reachable"] else ("motion detected" if c["value"] else "no motion")
                 lines.append(f"{a['room']} — {a['name']}: {state}")
     return "\n".join(lines) or "No motion sensors" + (f" in {room}." if room else ".")

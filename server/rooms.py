@@ -1,6 +1,7 @@
 """Rooms for music: a speaker's AirPlay name minus a trailing " (n)". HomePods make a room;
 an Apple TV counts when the request says "TV", or when its room has no HomePods of its own
 (Music shows HomePods attached to an Apple TV only as that TV)."""
+
 import re
 from dataclasses import dataclass
 

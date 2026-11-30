@@ -4,6 +4,7 @@ Hoard keeps everything about a title (status, rating, tags, notes, looked-up det
 none of it. These tools go through Hoard's API, so they never touch Grimoire pages.
 HOARD_URL sets where it listens (default http://127.0.0.1:8781). server.py mounts this server (namespace "hoard").
 """
+
 import json
 import os
 import re
@@ -29,8 +30,9 @@ MediaType = Literal["movie", "show", "game"]
 mcp = FastMCP("Hoard")
 
 
-async def request(method: str, path: str, body: dict | None = None, timeout: float = TIMEOUT_S,
-                  transport: Any = None) -> Any:
+async def request(
+    method: str, path: str, body: dict | None = None, timeout: float = TIMEOUT_S, transport: Any = None
+) -> Any:
     """Call Hoard's API; returns the parsed JSON. Hoard's own error message becomes the ToolError."""
     base = os.environ.get("HOARD_URL", DEFAULT_URL)
     try:
@@ -96,8 +98,13 @@ async def add(
     year: Annotated[int | None, Field(description="Release year, when known; tells same-name works apart")] = None,
     tags: Annotated[list[str] | None, Field(description="Tags (queues) by full name, e.g. [\"Rainy Day\"]")] = None,
     rec: Annotated[str | None, Field(description="Who recommended it, e.g. a friend's name; Claude if you did")] = None,
-    status: Annotated[Status, Field(description="want (default) puts it on the want list; doing, done or dropped "
-                                                "if he's already started, watched or dropped it")] = "want",
+    status: Annotated[
+        Status,
+        Field(
+            description="want (default) puts it on the want list; doing, done or dropped "
+            "if he's already started, watched or dropped it"
+        ),
+    ] = "want",
 ) -> str:
     """Add a movie, show or game to Hoard. If he already has it (same IMDb id or name and year), nothing is created
     and the existing title comes back with existed: true. Hoard fills in IMDb, runtime, genre and the rest within a
@@ -112,17 +119,22 @@ async def add(
     return _dump({"title": _row(out["title"]), "existed": out["existed"]})
 
 
-@mcp.tool(name="set", annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True,
-                                  "openWorldHint": False})
+@mcp.tool(
+    name="set",
+    annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
 async def set_title(
     page_id: Annotated[str, Field(description="The title's pageId from hoard_library")],
     status: Annotated[Status | None, Field(description="New status; done also sets today's finished date")] = None,
     rating: Annotated[int | None, Field(ge=1, le=5, description="His rating, a whole number 1 to 5")] = None,
-    tags: Annotated[list[str] | None, Field(description="The full new tag list (replaces the old one: include the "
-                                                        "tags it already has)")] = None,
+    tags: Annotated[
+        list[str] | None,
+        Field(description="The full new tag list (replaces the old one: include the tags it already has)"),
+    ] = None,
     rec: Annotated[str | None, Field(description="Who recommended it")] = None,
-    finished: Annotated[str | None, Field(description="Date finished, YYYY-MM-DD; status done sets today's date "
-                                                      "when this is left out")] = None,
+    finished: Annotated[
+        str | None, Field(description="Date finished, YYYY-MM-DD; status done sets today's date when this is left out")
+    ] = None,
     progress: Annotated[str | None, Field(description="Where he is, free text like S2E4")] = None,
 ) -> str:
     """Change a title's status, rating, tags, recommender, finished date or progress. Only what you pass changes.
@@ -152,15 +164,18 @@ async def get(
     summary, director, writer, cast) and his notes and reviews, each with an id (for hoard_note to edit)."""
     title = await request("GET", f"/api/titles/{_page_id(page_id)}")
     detail = {k: title[k] for k in DETAIL_KEYS if title.get(k) not in (None, [], "")}
-    return _dump({**_row(title), **detail, "notes": [{"id": n["id"], "text": n["text"]} for n in title.get("notes", [])]})
+    return _dump(
+        {**_row(title), **detail, "notes": [{"id": n["id"], "text": n["text"]} for n in title.get("notes", [])]}
+    )
 
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
 async def note(
     page_id: Annotated[str, Field(description="The title's pageId from hoard_library")],
     text: Annotated[str, Field(description="The note or review, in his words")],
-    note_id: Annotated[str | None, Field(description="To replace an existing note, its id from hoard_get; leave out "
-                                                     "to add a new note")] = None,
+    note_id: Annotated[
+        str | None, Field(description="To replace an existing note, its id from hoard_get; leave out to add a new note")
+    ] = None,
 ) -> str:
     """Add a note or review to a title, or with note_id replace that note's text. Write what he says in his words;
     never summarize or improve it. Returns {id, text}."""
@@ -179,9 +194,13 @@ async def note(
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True})
 async def suggest(
     tag: Annotated[str | None, Field(description="Suggest more like the titles with this tag (a queue)")] = None,
-    person: Annotated[str | None, Field(description="Suggest more by this director or writer, as Hoard lists them")] = None,
+    person: Annotated[
+        str | None, Field(description="Suggest more by this director or writer, as Hoard lists them")
+    ] = None,
     page_ids: Annotated[list[str] | None, Field(description="Suggest more like these titles (pageIds)")] = None,
-    prompt: Annotated[str | None, Field(description="Extra direction in his words, e.g. something short and funny")] = None,
+    prompt: Annotated[
+        str | None, Field(description="Extra direction in his words, e.g. something short and funny")
+    ] = None,
     type: Annotated[Literal["movie", "show"] | None, Field(description="Only movies or only shows")] = None,
     count: Annotated[int, Field(ge=1, le=25, description="How many to ask for")] = 10,
 ) -> str:

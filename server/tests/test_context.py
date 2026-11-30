@@ -1,5 +1,6 @@
 """CONTEXT.md: the one start-of-chat text, rendered from a folder of the harness repo (RULES.md, memory/, skills/).
 Every name and fact here is made up; the folders are temp ones, never his real ones."""
+
 import os
 import stat
 import subprocess
@@ -49,8 +50,9 @@ def test_render_order_rules_core_topics_skills(tmp_repo):
     write_skill(tmp_repo, "recipe", "write a recipe")
     out = context.render(tmp_repo)
     assert out.startswith(context.TITLE)
-    marks = [out.index(m) for m in (context.RULES_HEADER, context.DATA_HEADER, context.TOPICS_HEADER,
-                                    context.SKILLS_HEADER)]
+    marks = [
+        out.index(m) for m in (context.RULES_HEADER, context.DATA_HEADER, context.TOPICS_HEADER, context.SKILLS_HEADER)
+    ]
     assert marks == sorted(marks)
     assert "[R1] Keep replies short." in out and "likes oolong tea" in out
     assert "- health (0): body, fitness, sleep, diet; load for food, exercise or sleep" in out
@@ -129,9 +131,13 @@ def test_render_missing_rules_and_memory_notes_no_raise(tmp_path):
 
 
 def test_write_and_print_from_the_command_line(tmp_repo, tmp_path):
-    run = lambda *a: subprocess.run([sys.executable, str(SERVER / "context.py"), "--repo", str(tmp_repo), *a],
-                                    cwd=tmp_path, env={**os.environ, "LIFE_MCP_PRIVATE": str(tmp_repo)},
-                                    capture_output=True, text=True)
+    run = lambda *a: subprocess.run(
+        [sys.executable, str(SERVER / "context.py"), "--repo", str(tmp_repo), *a],
+        cwd=tmp_path,
+        env={**os.environ, "LIFE_MCP_PRIVATE": str(tmp_repo)},
+        capture_output=True,
+        text=True,
+    )
     done = run("--write")
     assert done.returncode == 0, done.stderr
     assert (tmp_repo / "CONTEXT.md").exists()

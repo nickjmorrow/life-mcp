@@ -6,6 +6,7 @@ always saved whole (Cauldron has no partial update), so recipe_append reads it, 
 back. There is no tool that deletes a recipe.
 CAULDRON_URL sets where it listens (default http://127.0.0.1:3100). server.py mounts this server (namespace "cauldron").
 """
+
 import json
 import os
 from typing import Annotated, Any
@@ -79,8 +80,13 @@ async def shopping_add(
     name: Annotated[str, Field(description="The item the way he said it, e.g. oat milk")],
     qty: Annotated[str | None, Field(description="How much, only if he said: free text like 2 or 1 bunch")] = None,
     note: Annotated[str | None, Field(description="A note, e.g. a brand he asked for")] = None,
-    reasons: Annotated[list[str] | None, Field(description="What it's for, when he says (a meal, an occasion); "
-                                                           "left out, Cauldron fills in the meals that use it")] = None,
+    reasons: Annotated[
+        list[str] | None,
+        Field(
+            description="What it's for, when he says (a meal, an occasion); "
+            "left out, Cauldron fills in the meals that use it"
+        ),
+    ] = None,
 ) -> str:
     """Add one item to his grocery list. Cauldron finds its aisle itself: never pass or look up an aisle. If the
     same name is already waiting to be bought, nothing is added and that item comes back with existed: true.
@@ -107,13 +113,17 @@ async def shopping_set(
     name: Annotated[str | None, Field(description="New name")] = None,
     qty: Annotated[str | None, Field(description="New quantity; \"\" clears it")] = None,
     note: Annotated[str | None, Field(description="New note; \"\" clears it")] = None,
-    reasons: Annotated[list[str] | None, Field(description="The full new list of what it's for (replaces the old "
-                                                           "one); [] clears it")] = None,
+    reasons: Annotated[
+        list[str] | None, Field(description="The full new list of what it's for (replaces the old one); [] clears it")
+    ] = None,
 ) -> str:
     """Change one item on his grocery list: check it off or put it back, rename it, or change its quantity, note or
     reasons. Only what you pass changes. Returns the updated item."""
-    body = {key: value for key, value in (("done", done), ("name", name), ("qty", qty), ("note", note),
-                                          ("meals", reasons)) if value is not None}
+    body = {
+        key: value
+        for key, value in (("done", done), ("name", name), ("qty", qty), ("note", note), ("meals", reasons))
+        if value is not None
+    }
     if not body:
         raise ToolError("Nothing to change: pass done, name, qty, note or reasons.")
     item = await request("PATCH", f"/api/shopping/{id}", body)
@@ -163,15 +173,29 @@ async def recipe_get(
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False})
 async def recipe_save(
     name: Annotated[str, Field(description="The dish, e.g. Chicken tikka masala")],
-    ingredients: Annotated[list[dict[str, str]], Field(description=(
-        "Every ingredient line in order, each {text, buy, group}: text is the line as written (2 Tbsp olive oil), "
-        "buy is what to shop for (olive oil; \"\" for water and the like; several names split by \";\"), group is "
-        "an optional sub-list heading (sauce)"))],
-    sections: Annotated[list[dict[str, str]], Field(description=(
-        "Every section in order, each {title, body}: title like instructions or log, body Markdown bullets "
-        "nested by two spaces"))],
-    id: Annotated[int | None, Field(ge=1, description="The recipe to replace (from cauldron_recipe_list); leave out "
-                                                      "for a new recipe")] = None,
+    ingredients: Annotated[
+        list[dict[str, str]],
+        Field(
+            description=(
+                "Every ingredient line in order, each {text, buy, group}: text is the line as written (2 Tbsp olive oil), "
+                "buy is what to shop for (olive oil; \"\" for water and the like; several names split by \";\"), group is "
+                "an optional sub-list heading (sauce)"
+            )
+        ),
+    ],
+    sections: Annotated[
+        list[dict[str, str]],
+        Field(
+            description=(
+                "Every section in order, each {title, body}: title like instructions or log, body Markdown bullets "
+                "nested by two spaces"
+            )
+        ),
+    ],
+    id: Annotated[
+        int | None,
+        Field(ge=1, description="The recipe to replace (from cauldron_recipe_list); leave out for a new recipe"),
+    ] = None,
     summary: Annotated[str | None, Field(description="One line: what it is and what makes it good")] = None,
     serves: Annotated[str | None, Field(description="Free text, e.g. 6")] = None,
     active_time: Annotated[str | None, Field(description="Free text, e.g. ~25 min")] = None,
@@ -192,11 +216,18 @@ async def recipe_save(
     if id is None:
         for recipe in (await request("GET", "/api/recipes"))["recipes"]:
             if _same_name(recipe["name"], name):
-                raise ToolError(f"There is already a recipe called {recipe['name']} (id {recipe['id']}): pass its id "
-                                "to replace it, or use another name.")
+                raise ToolError(
+                    f"There is already a recipe called {recipe['name']} (id {recipe['id']}): pass its id "
+                    "to replace it, or use another name."
+                )
     body: dict[str, Any] = {"name": name, "ingredients": ingredients, "sections": sections}
-    for key, value in (("summary", summary), ("serves", serves), ("activeTime", active_time),
-                       ("totalTime", total_time), ("tags", tags)):
+    for key, value in (
+        ("summary", summary),
+        ("serves", serves),
+        ("activeTime", active_time),
+        ("totalTime", total_time),
+        ("tags", tags),
+    ):
         if value is not None:
             body[key] = value
     if id is None:
@@ -204,12 +235,19 @@ async def recipe_save(
     return _dump(_saved(await request("PUT", f"/api/recipes/{id}", body)))
 
 
-@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False})
+@mcp.tool(
+    annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
+)
 async def recipe_append(
     id: Annotated[int, Field(ge=1, description="The recipe's id from cauldron_recipe_list")],
     section: Annotated[str, Field(description="The section's title, e.g. log (upper or lower case is the same)")],
-    text: Annotated[str, Field(description="Markdown bullets to add at the section's end, nested by two spaces, "
-                                           "e.g. - 2026-03-01: 24 min at 350°F, fluffy")],
+    text: Annotated[
+        str,
+        Field(
+            description="Markdown bullets to add at the section's end, nested by two spaces, "
+            "e.g. - 2026-03-01: 24 min at 350°F, fluffy"
+        ),
+    ],
 ) -> str:
     """Add lines to the end of one section of a recipe, keeping everything else as it is: a dated log entry after
     he cooks it, a troubleshooting line. A section the recipe doesn't have yet is added after its last one, so

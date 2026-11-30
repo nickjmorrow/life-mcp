@@ -3,6 +3,7 @@
 The private config's `timezone` (or the TZ variable) overrides the zone, which otherwise comes from the
 Mac's own setting (/etc/localtime).
 """
+
 import os
 import platform
 from pathlib import Path

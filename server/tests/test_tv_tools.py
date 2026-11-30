@@ -42,6 +42,7 @@ def call(tool, **args):
     async def go():
         async with Client(tv_mcp.mcp) as c:
             return (await c.call_tool(tool, args)).content[0].text
+
     return asyncio.run(go())
 
 
@@ -135,10 +136,12 @@ def test_tv_read_text():
 def test_tv_screenshot(monkeypatch):
     async def shot():
         return b"\xff\xd8jpeg"
+
     monkeypatch.setattr(tv_mcp.tvscreen, "screenshot", shot)
 
     async def go():
         async with Client(tv_mcp.mcp) as c:
             return (await c.call_tool("tv_screenshot", {})).content[0]
+
     img = asyncio.run(go())
     assert img.type == "image" and img.mimeType == "image/jpeg"

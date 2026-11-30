@@ -8,6 +8,7 @@ be written with it (a file older than the pairing is ignored). Credentials go to
 ~/.config/life-mcp/appletv.json (mode 600), saved after each protocol so a later failure
 doesn't lose an earlier pairing.
 """
+
 import asyncio
 import json
 import os

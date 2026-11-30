@@ -5,6 +5,7 @@ argument. Songs are named by Music's persistent id (16 hex digits), which stays 
 and is what every write takes. Only plain user playlists are edited: never smart playlists,
 folders, Music's own lists, or the "Claude Queue" that music_play refills.
 """
+
 import json
 import os
 import re
@@ -16,15 +17,20 @@ from music_app import QUEUE, MusicError, run_jxa
 _PRELUDE = 'function run(argv) { const a = JSON.parse(argv[0]); const M = Application("Music"); const L = M.libraryPlaylists[0]; '
 
 # One Apple event per property for the whole library (well under a second for a ~1,000-song library).
-SONGS = _PRELUDE + '''
+SONGS = (
+    _PRELUDE
+    + '''
   const T = L.tracks;
   const f = {id: T.persistentID(), name: T.name(), artist: T.artist(), album: T.album(), genre: T.genre(),
              plays: T.playedCount(), played: T.playedDate(), skips: T.skippedCount(), skipped: T.skippedDate(),
              favorite: T.favorited(), disliked: T.disliked(), added: T.dateAdded(), seconds: T.duration()};
   return JSON.stringify(f.id.map((_, i) => Object.fromEntries(Object.keys(f).map(k => [k, f[k][i]]))));
 }'''
+)
 
-PLAYLISTS = _PRELUDE + '''
+PLAYLISTS = (
+    _PRELUDE
+    + '''
   const P = M.userPlaylists;
   const f = {id: P.persistentID(), name: P.name(), smart: P.smart(), kind: P.specialKind(),
              description: P.description()};
@@ -32,8 +38,11 @@ PLAYLISTS = _PRELUDE + '''
   return JSON.stringify(f.id.map((id, i) => ({id, name: f.name[i], smart: f.smart[i], kind: String(f.kind[i]),
                                               description: f.description[i], count: counts[i]})));
 }'''
+)
 
-PLAYLIST_SONGS = _PRELUDE + '''
+PLAYLIST_SONGS = (
+    _PRELUDE
+    + '''
   const p = M.userPlaylists.whose({persistentID: a.playlist})();
   if (!p.length) throw new Error("That playlist no longer exists");
   const T = p[0].tracks;
@@ -41,6 +50,7 @@ PLAYLIST_SONGS = _PRELUDE + '''
   const ids = T.persistentID(), names = T.name(), artists = T.artist(), albums = T.album();
   return JSON.stringify(ids.map((id, i) => ({id, name: names[i], artist: artists[i], album: albums[i]})));
 }'''
+)
 
 # Shared by every write: find songs by id in the library, and an editable playlist by id.
 _HELPERS = '''
@@ -59,7 +69,10 @@ _HELPERS = '''
   }
 '''
 
-SET_FLAGS = _PRELUDE + _HELPERS + '''
+SET_FLAGS = (
+    _PRELUDE
+    + _HELPERS
+    + '''
   const out = [];
   a.songs.forEach(id => {
     const t = song(id);
@@ -69,23 +82,35 @@ SET_FLAGS = _PRELUDE + _HELPERS + '''
   });
   return JSON.stringify(out);
 }'''
+)
 
-CREATE = _PRELUDE + _HELPERS + '''
+CREATE = (
+    _PRELUDE
+    + _HELPERS
+    + '''
   const props = {name: a.name};
   if (a.description) props.description = a.description;
   const p = M.make({new: "userPlaylist", withProperties: props});
   a.songs.forEach(id => song(id).duplicate({to: p}));
   return JSON.stringify({id: p.persistentID(), name: p.name(), count: p.tracks.length});
 }'''
+)
 
-ADD = _PRELUDE + _HELPERS + '''
+ADD = (
+    _PRELUDE
+    + _HELPERS
+    + '''
   const p = editable(a.playlist);
   a.songs.forEach(id => song(id).duplicate({to: p}));
   return JSON.stringify({name: p.name(), count: p.tracks.length});
 }'''
+)
 
 # Removes every copy of each song from this playlist only; the library keeps the song.
-REMOVE = _PRELUDE + _HELPERS + '''
+REMOVE = (
+    _PRELUDE
+    + _HELPERS
+    + '''
   const p = editable(a.playlist);
   let removed = 0;
   a.songs.forEach(id => {
@@ -94,18 +119,26 @@ REMOVE = _PRELUDE + _HELPERS + '''
   });
   return JSON.stringify({name: p.name(), removed, count: p.tracks.length});
 }'''
+)
 
-RENAME = _PRELUDE + _HELPERS + '''
+RENAME = (
+    _PRELUDE
+    + _HELPERS
+    + '''
   const p = editable(a.playlist);
   if (a.name !== null) p.name = a.name;
   if (a.description !== null) p.description = a.description;
   return JSON.stringify({name: p.name(), description: p.description()});
 }'''
+)
 
 # Music has no "move track" for playlists. The new order is appended first, then the original
 # entries are deleted from the front by index: a timeout or error part-way leaves extra copies,
 # never a playlist with songs missing.
-REORDER = _PRELUDE + _HELPERS + '''
+REORDER = (
+    _PRELUDE
+    + _HELPERS
+    + '''
   const p = editable(a.playlist);
   const before = p.tracks.length;
   if (before !== a.expect) throw new Error("The playlist changed while reordering; nothing was moved");
@@ -114,16 +147,23 @@ REORDER = _PRELUDE + _HELPERS + '''
   for (let i = before - 1; i >= 0; i--) ts[i].delete();
   return JSON.stringify({name: p.name(), count: p.tracks.length});
 }'''
+)
 
-DELETE = _PRELUDE + _HELPERS + '''
+DELETE = (
+    _PRELUDE
+    + _HELPERS
+    + '''
   const p = editable(a.playlist);
   const name = p.name();
   p.delete();
   return JSON.stringify({name});
 }'''
+)
 
 # Which plain playlists hold each song (one read of ids per playlist).
-MEMBERSHIP = _PRELUDE + '''
+MEMBERSHIP = (
+    _PRELUDE
+    + '''
   const want = new Set(a.songs);
   const out = {};
   M.userPlaylists().forEach(p => {
@@ -134,6 +174,7 @@ MEMBERSHIP = _PRELUDE + '''
   Object.keys(out).forEach(k => { out[k] = [...new Set(out[k])]; });
   return JSON.stringify(out);
 }'''
+)
 
 BACKUPS = Path.home() / "Library" / "Application Support" / "life-mcp" / "music" / "playlist-backups"
 
@@ -191,8 +232,9 @@ def resolve_songs(refs: list[str], songs: list[dict]) -> list[dict]:
             n, ar = _clean(s["name"]), _clean(s["artist"])
             ok_name = n == name if exact else name in n
             return ok_name and (not artist or (artist == ar if exact else artist in ar))
+
         hits = []
-        for exact in (True, False):          # the whole text as a title, then "Name — Artist"
+        for exact in (True, False):  # the whole text as a title, then "Name — Artist"
             for name, artist in tries:
                 hits = hits or [s for s in songs if fits(s, exact, name, artist)]
         if not hits:
@@ -205,8 +247,9 @@ def resolve_songs(refs: list[str], songs: list[dict]) -> list[dict]:
     return out
 
 
-def recent(songs: list[dict], kind: str, days: int | None = None, limit: int = 20,
-           now: datetime | None = None) -> list[dict]:
+def recent(
+    songs: list[dict], kind: str, days: int | None = None, limit: int = 20, now: datetime | None = None
+) -> list[dict]:
     """Songs by last played or last skipped, newest first."""
     field = {"played": "played", "skipped": "skipped"}[kind]
     since = (now or datetime.now(timezone.utc)) - timedelta(days=days) if days else None
@@ -215,8 +258,9 @@ def recent(songs: list[dict], kind: str, days: int | None = None, limit: int = 2
     return [s for _, s in sorted(rows, key=lambda r: r[0], reverse=True)[:limit]]
 
 
-def top(songs: list[dict], by: str = "song", limit: int = 20, days: int | None = None,
-        now: datetime | None = None) -> list[tuple[str, int, int]]:
+def top(
+    songs: list[dict], by: str = "song", limit: int = 20, days: int | None = None, now: datetime | None = None
+) -> list[tuple[str, int, int]]:
     """(name, plays, songs) by all-time play count; with days, only songs played in that window."""
     if days:
         since = (now or datetime.now(timezone.utc)) - timedelta(days=days)
@@ -248,29 +292,37 @@ class MusicLibrary:
         return await run_jxa(PLAYLIST_SONGS, {"playlist": playlist_id})
 
     async def set_flags(self, ids: list[str], favorite: bool | None, disliked: bool | None) -> list[dict]:
-        return await run_jxa(SET_FLAGS, {"songs": ids, "favorite": favorite, "disliked": disliked},
-                             timeout=write_timeout(len(ids)))
+        return await run_jxa(
+            SET_FLAGS, {"songs": ids, "favorite": favorite, "disliked": disliked}, timeout=write_timeout(len(ids))
+        )
 
     async def create(self, name: str, ids: list[str], description: str | None = None) -> dict:
-        return await run_jxa(CREATE, {"name": name, "songs": ids, "description": description},
-                             timeout=write_timeout(len(ids)))
+        return await run_jxa(
+            CREATE, {"name": name, "songs": ids, "description": description}, timeout=write_timeout(len(ids))
+        )
 
     async def add(self, playlist_id: str, ids: list[str]) -> dict:
-        return await run_jxa(ADD, {"playlist": playlist_id, "songs": ids, "queue": QUEUE},
-                             timeout=write_timeout(len(ids)))
+        return await run_jxa(
+            ADD, {"playlist": playlist_id, "songs": ids, "queue": QUEUE}, timeout=write_timeout(len(ids))
+        )
 
     async def remove(self, playlist_id: str, ids: list[str]) -> dict:
-        return await run_jxa(REMOVE, {"playlist": playlist_id, "songs": ids, "queue": QUEUE},
-                             timeout=write_timeout(len(ids)))
+        return await run_jxa(
+            REMOVE, {"playlist": playlist_id, "songs": ids, "queue": QUEUE}, timeout=write_timeout(len(ids))
+        )
 
     async def rename(self, playlist_id: str, name: str | None, description: str | None) -> dict:
-        return await run_jxa(RENAME, {"playlist": playlist_id, "name": name, "description": description,
-                                      "queue": QUEUE})
+        return await run_jxa(
+            RENAME, {"playlist": playlist_id, "name": name, "description": description, "queue": QUEUE}
+        )
 
     async def reorder(self, playlist_id: str, ids: list[str], expect: int) -> dict:
         """ids = the whole new order; expect = how many songs the playlist has now."""
-        return await run_jxa(REORDER, {"playlist": playlist_id, "songs": ids, "expect": expect, "queue": QUEUE},
-                             timeout=write_timeout(2 * len(ids)))
+        return await run_jxa(
+            REORDER,
+            {"playlist": playlist_id, "songs": ids, "expect": expect, "queue": QUEUE},
+            timeout=write_timeout(2 * len(ids)),
+        )
 
     async def delete(self, playlist_id: str) -> dict:
         return await run_jxa(DELETE, {"playlist": playlist_id, "queue": QUEUE})

@@ -4,6 +4,7 @@ sounds, and the Pod's status and priming.
 server.py mounts this (no namespace; names start with eight_sleep_). Levels use the
 app's scale, -10 (cool) … +10 (warm); the API's is -100…100.
 """
+
 import copy
 import datetime as dt
 import re
@@ -105,8 +106,13 @@ def _is_skipped(a: dict) -> bool:
 
 def describe_alarm(a: dict) -> str:
     repeat = a.get("repeat") or {}
-    when = _days_text(repeat.get("weekDays", {})) if repeat.get("enabled") else \
-        "once (nap)" if "oneOff-napMode" in a.get("tags", []) else "once"
+    when = (
+        _days_text(repeat.get("weekDays", {}))
+        if repeat.get("enabled")
+        else "once (nap)"
+        if "oneOff-napMode" in a.get("tags", [])
+        else "once"
+    )
     parts = []
     vib = a.get("vibration") or {}
     if vib.get("enabled"):
@@ -154,9 +160,20 @@ HeatLevel = Annotated[int | None, Field(ge=0, le=100, description="Wake-up warmt
 SoundLevel = Annotated[int | None, Field(ge=0, le=100, description="Alarm sound volume 0–100")]
 
 
-def _apply_alarm_changes(a: dict, time=None, days=None, vibration=None, vibration_strength=None,
-                         vibration_pattern=None, heat=None, heat_level=None, sound=None, sound_level=None,
-                         smart_wake=None, sleep_cap_minutes=None) -> dict:
+def _apply_alarm_changes(
+    a: dict,
+    time=None,
+    days=None,
+    vibration=None,
+    vibration_strength=None,
+    vibration_pattern=None,
+    heat=None,
+    heat_level=None,
+    sound=None,
+    sound_level=None,
+    smart_wake=None,
+    sleep_cap_minutes=None,
+) -> dict:
     if time:
         a["time"] = parse_time(time)
     if days is not None:
@@ -206,23 +223,51 @@ async def eight_sleep_list_alarms() -> str:
 @mcp.tool(annotations=WRITE)
 async def eight_sleep_create_alarm(
     time: Annotated[str, Field(description="When, e.g. '6:45' or '6:45am'")],
-    days: Annotated[str | list[str] | None, Field(description="'weekdays', 'every day', day names; omit for one time")] = None,
-    vibration: bool | None = None, vibration_strength: Strength = None, vibration_pattern: Pattern | None = None,
-    heat: bool | None = None, heat_level: HeatLevel = None, sound: bool | None = None, sound_level: SoundLevel = None,
+    days: Annotated[
+        str | list[str] | None, Field(description="'weekdays', 'every day', day names; omit for one time")
+    ] = None,
+    vibration: bool | None = None,
+    vibration_strength: Strength = None,
+    vibration_pattern: Pattern | None = None,
+    heat: bool | None = None,
+    heat_level: HeatLevel = None,
+    sound: bool | None = None,
+    sound_level: SoundLevel = None,
     smart_wake: Annotated[bool | None, Field(description="Wake during light sleep near the time")] = None,
-    sleep_cap_minutes: Annotated[int | None, Field(ge=0, le=720, description="Wake after this much sleep; 0 = off")] = None,
+    sleep_cap_minutes: Annotated[
+        int | None, Field(ge=0, le=720, description="Wake after this much sleep; 0 = off")
+    ] = None,
 ) -> str:
     """Create an alarm. Anything not given copies his daily alarm's settings."""
     api().require_mutations()
     alarms = await _alarms()
     template = next((a for a in alarms if (a.get("repeat") or {}).get("enabled")), None) or {
-        "vibration": {"enabled": True, "powerLevel": 50, "pattern": "RISE"}, "thermal": {"enabled": True, "level": 0},
+        "vibration": {"enabled": True, "powerLevel": 50, "pattern": "RISE"},
+        "thermal": {"enabled": True, "level": 0},
         "audio": {"enabled": False, "level": 30},
-        "smart": {"lightSleepEnabled": False, "sleepCapEnabled": False, "sleepCapMinutes": 480}}
-    alarm = {"enabled": True, "repeat": {"enabled": False, "weekDays": {}}, "skipNext": False, "tags": [],
-             **{k: copy.deepcopy(template[k]) for k in ("vibration", "thermal", "audio", "smart") if k in template}}
-    alarm = _apply_alarm_changes(alarm, time, days, vibration, vibration_strength, vibration_pattern, heat,
-                                 heat_level, sound, sound_level, smart_wake, sleep_cap_minutes)
+        "smart": {"lightSleepEnabled": False, "sleepCapEnabled": False, "sleepCapMinutes": 480},
+    }
+    alarm = {
+        "enabled": True,
+        "repeat": {"enabled": False, "weekDays": {}},
+        "skipNext": False,
+        "tags": [],
+        **{k: copy.deepcopy(template[k]) for k in ("vibration", "thermal", "audio", "smart") if k in template},
+    }
+    alarm = _apply_alarm_changes(
+        alarm,
+        time,
+        days,
+        vibration,
+        vibration_strength,
+        vibration_pattern,
+        heat,
+        heat_level,
+        sound,
+        sound_level,
+        smart_wake,
+        sleep_cap_minutes,
+    )
     await api().request("POST", "app", "/v1/users/{uid}/alarms", alarm)
     return "Created alarm " + describe_alarm({**alarm, "id": "new"}).removesuffix(" [id new]")
 
@@ -232,16 +277,33 @@ async def eight_sleep_update_alarm(
     alarm: AlarmKey,
     time: Annotated[str | None, Field(description="New time")] = None,
     days: Annotated[str | list[str] | None, Field(description="New days")] = None,
-    vibration: bool | None = None, vibration_strength: Strength = None, vibration_pattern: Pattern | None = None,
-    heat: bool | None = None, heat_level: HeatLevel = None, sound: bool | None = None, sound_level: SoundLevel = None,
+    vibration: bool | None = None,
+    vibration_strength: Strength = None,
+    vibration_pattern: Pattern | None = None,
+    heat: bool | None = None,
+    heat_level: HeatLevel = None,
+    sound: bool | None = None,
+    sound_level: SoundLevel = None,
     smart_wake: bool | None = None,
     sleep_cap_minutes: Annotated[int | None, Field(ge=0, le=720)] = None,
 ) -> str:
     """Change an alarm's time, days, vibration, heat, sound or smart wake."""
     api().require_mutations()
     a = copy.deepcopy(find_alarm(await _alarms(), alarm))
-    _apply_alarm_changes(a, time, days, vibration, vibration_strength, vibration_pattern, heat, heat_level,
-                         sound, sound_level, smart_wake, sleep_cap_minutes)
+    _apply_alarm_changes(
+        a,
+        time,
+        days,
+        vibration,
+        vibration_strength,
+        vibration_pattern,
+        heat,
+        heat_level,
+        sound,
+        sound_level,
+        smart_wake,
+        sleep_cap_minutes,
+    )
     return "Updated alarm: " + describe_alarm(await _put_alarm(a))
 
 
@@ -256,8 +318,9 @@ async def eight_sleep_set_alarm_enabled(alarm: AlarmKey, enabled: bool) -> str:
 
 
 @mcp.tool(annotations=WRITE)
-async def eight_sleep_skip_next_alarm(alarm: AlarmKey,
-                                      skip: Annotated[bool, Field(description="false to undo")] = True) -> str:
+async def eight_sleep_skip_next_alarm(
+    alarm: AlarmKey, skip: Annotated[bool, Field(description="false to undo")] = True
+) -> str:
     """Skip the next time an alarm rings (e.g. 'skip tomorrow's alarm'), or undo that."""
     api().require_mutations()
     a = copy.deepcopy(find_alarm(await _alarms(), alarm))
@@ -300,8 +363,10 @@ async def eight_sleep_get_bedtime() -> str:
         lines.append(f"Bedtime {s['time'][:5]} {days} ({'on' if s.get('enabled') else 'off'})")
         audio = (s.get("startSettings") or {}).get("audioSettings")
         if audio:
-            lines.append(f"Sound: {audio.get('trackId')} at {audio.get('level')} "
-                         f"{STOP_TEXT.get(audio.get('stopCriteria'), '')}".rstrip())
+            lines.append(
+                f"Sound: {audio.get('trackId')} at {audio.get('level')} "
+                f"{STOP_TEXT.get(audio.get('stopCriteria'), '')}".rstrip()
+            )
     if t.get("smart"):
         lines.append("Levels: " + _levels_text(t["smart"]))
     if t.get("currentState"):
@@ -313,7 +378,9 @@ Level = Annotated[float | None, Field(ge=-10, le=10, description="-10 coolest �
 
 
 @mcp.tool(annotations=WRITE)
-async def eight_sleep_set_sleep_levels(bedtime: Level = None, early_night: Level = None, late_night: Level = None) -> str:
+async def eight_sleep_set_sleep_levels(
+    bedtime: Level = None, early_night: Level = None, late_night: Level = None
+) -> str:
     """Set the smart temperature for each stage of the night (app scale -10…+10)."""
     api().require_mutations()
     if bedtime is None and early_night is None and late_night is None:
@@ -327,7 +394,9 @@ async def eight_sleep_set_sleep_levels(bedtime: Level = None, early_night: Level
 
 
 @mcp.tool(annotations=WRITE)
-async def eight_sleep_shift_levels(change: Annotated[float, Field(ge=-10, le=10, description="e.g. -1 'a bit cooler', +2 'warmer'")]) -> str:
+async def eight_sleep_shift_levels(
+    change: Annotated[float, Field(ge=-10, le=10, description="e.g. -1 'a bit cooler', +2 'warmer'")],
+) -> str:
     """Make every stage of the night cooler or warmer by the same amount. This changes the saved
     levels for every night, not just tonight; say so when he asks about 'tonight'."""
     api().require_mutations()
@@ -373,9 +442,12 @@ async def eight_sleep_set_bedtime(
     schedules = [s if x.get("id") == s.get("id") else x for x in all_.get("schedules") or []] or [s]
     if s.get("id") not in {x.get("id") for x in schedules}:
         schedules.append(s)
-    await api().request("PUT", "app", "/v1/users/{uid}/bedtime",
-                        {"scheduleType": t.get("scheduleType", "smart"), "smart": t.get("smart", {}),
-                         "schedules": schedules})
+    await api().request(
+        "PUT",
+        "app",
+        "/v1/users/{uid}/bedtime",
+        {"scheduleType": t.get("scheduleType", "smart"), "smart": t.get("smart", {}), "schedules": schedules},
+    )
     return f"Bedtime now {s['time'][:5]} {_days_text({d: True for d in s['days']})} ({'on' if s['enabled'] else 'off'})"
 
 
@@ -387,8 +459,12 @@ NAP_PATH = "/v1/users/{uid}/temperature/nap-mode"
 @mcp.tool(annotations=WRITE)
 async def eight_sleep_start_nap(
     minutes: Annotated[int, Field(ge=5, le=240, description="Nap length")] = 20,
-    level: Annotated[float | None, Field(ge=-10, le=10, description="Temperature -10…+10; omit for his nap default")] = None,
-    alarm: Annotated[bool | None, Field(description="Wake him with the Pod's alarm at the end; omit for his nap default")] = None,
+    level: Annotated[
+        float | None, Field(ge=-10, le=10, description="Temperature -10…+10; omit for his nap default")
+    ] = None,
+    alarm: Annotated[
+        bool | None, Field(description="Wake him with the Pod's alarm at the end; omit for his nap default")
+    ] = None,
 ) -> str:
     """Start a nap now: the bed goes to a nap temperature for a while, optionally with an alarm. Only if Nicholas asked."""
     api().require_mutations()
@@ -398,8 +474,9 @@ async def eight_sleep_start_nap(
         levels["pod"] = to_api_level(level)
     if alarm is None:
         alarm = bool(defaults.get("alarmRequested"))
-    await api().request("POST", "app", f"{NAP_PATH}/activate",
-                        {"duration": hhmmss(minutes), "levels": levels, "alarmRequested": alarm})
+    await api().request(
+        "POST", "app", f"{NAP_PATH}/activate", {"duration": hhmmss(minutes), "levels": levels, "alarmRequested": alarm}
+    )
     return f"Nap started: {minutes} min at {app_level(levels['pod'])}, {'alarm at the end' if alarm else 'no alarm'}"
 
 
@@ -431,8 +508,11 @@ async def eight_sleep_nap_status() -> str:
     if not s:
         return "No nap running."
     pod = (s.get("levels") or {}).get("pod")
-    return f"Nap running until {s.get('endTime')}" + (f" at {app_level(pod)}" if pod is not None else "") + \
-        (", alarm at the end" if s.get("alarmRequested") else "")
+    return (
+        f"Nap running until {s.get('endTime')}"
+        + (f" at {app_level(pod)}" if pod is not None else "")
+        + (", alarm at the end" if s.get("alarmRequested") else "")
+    )
 
 
 # ── Sounds ───────────────────────────────────────────────────────────────
@@ -470,14 +550,17 @@ async def eight_sleep_play_sound(
         raise EightSleepError(NO_SPEAKER)  # tracks list fine without a speaker; playing doesn't
     tracks = await _tracks() or []
     want = _key(track)
-    found = [t for t in tracks if _key(t["id"]) == want or _key(t["name"]) == want] or \
-            [t for t in tracks if want and (want in _key(t["name"]) or want in _key(t["id"]))]
+    found = [t for t in tracks if _key(t["id"]) == want or _key(t["name"]) == want] or [
+        t for t in tracks if want and (want in _key(t["name"]) or want in _key(t["id"]))
+    ]
     if len(found) != 1:
         names = ", ".join(sorted(t["name"] for t in (found or tracks)))
         lead = "Several sounds match" if found else f"No sound called '{track}'"
         raise EightSleepError(f"{lead}. Sounds: {names}.")
     t = found[0]
-    await api().request("PUT", "app", f"{AUDIO_PATH}/player/currentTrack", {"id": t["id"], "stopCriteria": "ManualStop"})
+    await api().request(
+        "PUT", "app", f"{AUDIO_PATH}/player/currentTrack", {"id": t["id"], "stopCriteria": "ManualStop"}
+    )
     if volume is not None:
         await api().request("PUT", "app", f"{AUDIO_PATH}/player/volume", {"volume": volume})
     await api().request("PUT", "app", f"{AUDIO_PATH}/player/state", {"state": "Playing"})
@@ -507,11 +590,15 @@ async def eight_sleep_sound_status() -> str:
     if p is None:
         return NO_SPEAKER
     track = (p.get("currentTrack") or {}).get("name")
-    return f"{p.get('state', 'Unknown')}" + (f" {track}" if track else "") + \
-        (f" at volume {p['volume']}" if p.get("volume") is not None else "")
+    return (
+        f"{p.get('state', 'Unknown')}"
+        + (f" {track}" if track else "")
+        + (f" at volume {p['volume']}" if p.get("volume") is not None else "")
+    )
 
 
 # ── The Pod: status, priming, away ───────────────────────────────────────
+
 
 async def _device() -> dict:
     return await api().request("GET", "client", "/users/{uid}/current-device")
@@ -520,16 +607,30 @@ async def _device() -> dict:
 async def _in_bed(device: dict) -> str:
     today = dt.date.today()
     # to = tomorrow, in case a night is filed under the date he wakes up.
-    trends = await api().request("GET", "client", "/users/{uid}/trends", params={
-        "tz": device.get("timeZone") or host.TIMEZONE, "from": str(today - dt.timedelta(days=1)),
-        "to": str(today + dt.timedelta(days=1)),
-        "include-main": "false", "include-all-sessions": "true", "model-version": "v2"}, allow_404=True) or {}
+    trends = (
+        await api().request(
+            "GET",
+            "client",
+            "/users/{uid}/trends",
+            params={
+                "tz": device.get("timeZone") or host.TIMEZONE,
+                "from": str(today - dt.timedelta(days=1)),
+                "to": str(today + dt.timedelta(days=1)),
+                "include-main": "false",
+                "include-all-sessions": "true",
+                "model-version": "v2",
+            },
+            allow_404=True,
+        )
+        or {}
+    )
     days = trends.get("days") or []
     if not days:
         return "unknown"
     last = days[-1]
-    start, end = (v if v not in (None, "", "None") else None
-                  for v in (last.get("presenceStart"), last.get("presenceEnd")))
+    start, end = (
+        v if v not in (None, "", "None") else None for v in (last.get("presenceStart"), last.get("presenceEnd"))
+    )
     if start and (not end or end < start):
         return f"probably yes (since {start})"
     return "probably not"
@@ -541,9 +642,11 @@ async def eight_sleep_pod_status() -> str:
     device = await _device()
     r = (await api().request("GET", "client", f"/devices/{device['id']}")).get("result", {})
     side = "right" if device.get("side") == "right" else "left"
-    lines = [("Online" if r.get("online") else "OFFLINE") +
-             (f", firmware {r['firmwareVersion']}" if r.get("firmwareVersion") else "") +
-             (" (updating)" if r.get("firmwareUpdating") else "")]
+    lines = [
+        ("Online" if r.get("online") else "OFFLINE")
+        + (f", firmware {r['firmwareVersion']}" if r.get("firmwareVersion") else "")
+        + (" (updating)" if r.get("firmwareUpdating") else "")
+    ]
     if r.get("priming"):
         lines.append("Water: priming now")
     elif r.get("hasWater") is False or r.get("needsPriming"):
@@ -564,8 +667,12 @@ async def eight_sleep_prime() -> str:
     api().require_mutations()
     device, uid = await _device(), await api().user_id()
     try:
-        await api().request("POST", "app", f"/v1/devices/{device['id']}/priming/tasks",
-                            {"notifications": {"users": [uid], "meta": "fill_pod"}})
+        await api().request(
+            "POST",
+            "app",
+            f"/v1/devices/{device['id']}/priming/tasks",
+            {"notifications": {"users": [uid], "meta": "fill_pod"}},
+        )
     except EightSleepError as e:
         if "HTTP 409" in str(e):
             return "The Pod is already priming"

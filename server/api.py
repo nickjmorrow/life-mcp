@@ -10,6 +10,7 @@ fastmcp.exceptions.ToolError when that fails.
 
 Importing api doesn't start the connector or mount any tool group.
 """
+
 from fastmcp.exceptions import ToolError
 
 import grimoire_people

@@ -1,14 +1,71 @@
 """Fakes for MusicApp and HomePods that record calls."""
+
 from homepods import HomePodError
 
 DEVICES = [  # what Music lists on TestMac (2026-09-27, after a manual AirPlay to Office)
-    {"id": "33", "name": "TestMac", "kind": "computer", "selected": True, "active": False, "available": True, "volume": 100},
-    {"id": "101", "name": "Office", "kind": "HomePod", "selected": False, "active": False, "available": True, "volume": 40},
-    {"id": "100", "name": "Living Room", "kind": "Apple TV", "selected": False, "active": False, "available": True, "volume": 30},
-    {"id": "56937", "name": "AirPods Max", "kind": "Bluetooth device", "selected": False, "active": False, "available": True, "volume": 7},
-    {"id": "98", "name": "Bedroom", "kind": "HomePod", "selected": False, "active": False, "available": True, "volume": 40},
-    {"id": "99", "name": "Kitchen", "kind": "HomePod", "selected": False, "active": False, "available": True, "volume": 40},
-    {"id": "56945", "name": "Living Room", "kind": "HomePod", "selected": False, "active": False, "available": True, "volume": 40},
+    {
+        "id": "33",
+        "name": "TestMac",
+        "kind": "computer",
+        "selected": True,
+        "active": False,
+        "available": True,
+        "volume": 100,
+    },
+    {
+        "id": "101",
+        "name": "Office",
+        "kind": "HomePod",
+        "selected": False,
+        "active": False,
+        "available": True,
+        "volume": 40,
+    },
+    {
+        "id": "100",
+        "name": "Living Room",
+        "kind": "Apple TV",
+        "selected": False,
+        "active": False,
+        "available": True,
+        "volume": 30,
+    },
+    {
+        "id": "56937",
+        "name": "AirPods Max",
+        "kind": "Bluetooth device",
+        "selected": False,
+        "active": False,
+        "available": True,
+        "volume": 7,
+    },
+    {
+        "id": "98",
+        "name": "Bedroom",
+        "kind": "HomePod",
+        "selected": False,
+        "active": False,
+        "available": True,
+        "volume": 40,
+    },
+    {
+        "id": "99",
+        "name": "Kitchen",
+        "kind": "HomePod",
+        "selected": False,
+        "active": False,
+        "available": True,
+        "volume": 40,
+    },
+    {
+        "id": "56945",
+        "name": "Living Room",
+        "kind": "HomePod",
+        "selected": False,
+        "active": False,
+        "available": True,
+        "volume": 40,
+    },
 ]
 NAMES = {d["id"]: d["name"] for d in DEVICES}
 KINDS = {d["id"]: d["kind"] for d in DEVICES}
@@ -18,14 +75,20 @@ class FakeMusic:
     def __init__(self, state="stopped", devices_playing=()):
         self.calls = []
         ids = [d["id"] for d in DEVICES if d["name"] in devices_playing and d["kind"] != "Apple TV"]
-        self._state = {"state": state, "track": {"name": "Idioteque", "artist": "Radiohead", "album": "Kid A"}
-                       if state != "stopped" else None, "shuffle": False,
-                       "devices": [NAMES[i] for i in ids], "device_ids": ids,
-                       "device_kinds": [KINDS[i] for i in ids]}
+        self._state = {
+            "state": state,
+            "track": {"name": "Idioteque", "artist": "Radiohead", "album": "Kid A"} if state != "stopped" else None,
+            "shuffle": False,
+            "devices": [NAMES[i] for i in ids],
+            "device_ids": ids,
+            "device_kinds": [KINDS[i] for i in ids],
+        }
         self.lib_playlists = ["Chill", "Workout"]
-        self.lib = [{"name": "Idioteque", "artist": "Radiohead", "album": "Kid A"},
-                    {"name": "Everything In Its Right Place", "artist": "Radiohead", "album": "Kid A"},
-                    {"name": "Chill", "artist": "Some Band", "album": "Chill"}]
+        self.lib = [
+            {"name": "Idioteque", "artist": "Radiohead", "album": "Kid A"},
+            {"name": "Everything In Its Right Place", "artist": "Radiohead", "album": "Kid A"},
+            {"name": "Chill", "artist": "Some Band", "album": "Chill"},
+        ]
 
     async def airplay_devices(self):
         return [dict(d, selected=d["id"] in self._state["device_ids"]) for d in DEVICES]
@@ -42,8 +105,12 @@ class FakeMusic:
 
     async def play(self, target, device_ids, shuffle):
         self.calls.append(("play", target, device_ids, shuffle))
-        self._state.update(state="playing", devices=[NAMES[i] for i in device_ids], device_ids=device_ids,
-                           device_kinds=[KINDS[i] for i in device_ids])
+        self._state.update(
+            state="playing",
+            devices=[NAMES[i] for i in device_ids],
+            device_ids=device_ids,
+            device_kinds=[KINDS[i] for i in device_ids],
+        )
         return f"{target['kind']} {target['name']}"
 
     async def control(self, action):
@@ -52,8 +119,9 @@ class FakeMusic:
 
     async def set_devices(self, device_ids):
         self.calls.append(("set_devices", device_ids))
-        self._state.update(devices=[NAMES[i] for i in device_ids], device_ids=device_ids,
-                           device_kinds=[KINDS[i] for i in device_ids])
+        self._state.update(
+            devices=[NAMES[i] for i in device_ids], device_ids=device_ids, device_kinds=[KINDS[i] for i in device_ids]
+        )
         return device_ids
 
     async def set_device_volume(self, device_id, level):
@@ -80,7 +148,13 @@ class FakePods:
     async def now_playing(self, name):
         self._check(name)
         if name in self.playing:
-            return {"state": "playing", "title": "Song From Phone", "artist": "Artist", "album": "Album", "app": "Music"}
+            return {
+                "state": "playing",
+                "title": "Song From Phone",
+                "artist": "Artist",
+                "album": "Album",
+                "app": "Music",
+            }
         return {"state": "idle", "title": None, "artist": None, "album": None, "app": None}
 
     async def volume(self, name):
@@ -97,11 +171,34 @@ class FakePods:
         self.calls.append(("control", name, action))
 
 
-def lib_song(i, name, artist, plays=0, played=None, skips=0, skipped=None, favorite=False, genre="Pop",
-             album="A", added="2026-01-01T00:00:00.000Z"):
-    return {"id": f"{i:016X}", "name": name, "artist": artist, "album": album, "genre": genre, "plays": plays,
-            "played": played, "skips": skips, "skipped": skipped, "favorite": favorite, "disliked": False,
-            "added": added, "seconds": 180.0}
+def lib_song(
+    i,
+    name,
+    artist,
+    plays=0,
+    played=None,
+    skips=0,
+    skipped=None,
+    favorite=False,
+    genre="Pop",
+    album="A",
+    added="2026-01-01T00:00:00.000Z",
+):
+    return {
+        "id": f"{i:016X}",
+        "name": name,
+        "artist": artist,
+        "album": album,
+        "genre": genre,
+        "plays": plays,
+        "played": played,
+        "skips": skips,
+        "skipped": skipped,
+        "favorite": favorite,
+        "disliked": False,
+        "added": added,
+        "seconds": 180.0,
+    }
 
 
 class FakeLibrary:
@@ -110,13 +207,35 @@ class FakeLibrary:
     def __init__(self):
         self.calls = []
         self.songs_ = [
-            lib_song(1, "I'll Be Good", "Feed Me", 85, "2026-05-09T15:01:04Z", 6, "2026-10-01T15:36:35Z", True, "Dubstep"),
-            lib_song(2, "Rumpta", "Solomun & Skrillex", 28, "2026-09-25T21:36:13Z", 2, "2026-09-28T21:10:04Z", True, "Dance"),
+            lib_song(
+                1, "I'll Be Good", "Feed Me", 85, "2026-05-09T15:01:04Z", 6, "2026-10-01T15:36:35Z", True, "Dubstep"
+            ),
+            lib_song(
+                2, "Rumpta", "Solomun & Skrillex", 28, "2026-09-25T21:36:13Z", 2, "2026-09-28T21:10:04Z", True, "Dance"
+            ),
             lib_song(3, "Rush", "Troye Sivan", 80, "2026-09-11T20:11:31Z", 8, "2026-09-27T17:15:26Z"),
-            lib_song(4, "Idioteque", "Radiohead", 5, "2026-09-30T10:00:00Z", album="Kid A", added="2026-09-01T00:00:00Z"),
+            lib_song(
+                4, "Idioteque", "Radiohead", 5, "2026-09-30T10:00:00Z", album="Kid A", added="2026-09-01T00:00:00Z"
+            ),
         ]
-        self.lists = {"P1": {"id": "P1", "name": "workout", "smart": False, "kind": "none", "description": "", "songs": ["0000000000000003", "0000000000000004"]},
-                      "P2": {"id": "P2", "name": "Favorite Songs", "smart": True, "kind": "none", "description": "", "songs": ["0000000000000001"]}}
+        self.lists = {
+            "P1": {
+                "id": "P1",
+                "name": "workout",
+                "smart": False,
+                "kind": "none",
+                "description": "",
+                "songs": ["0000000000000003", "0000000000000004"],
+            },
+            "P2": {
+                "id": "P2",
+                "name": "Favorite Songs",
+                "smart": True,
+                "kind": "none",
+                "description": "",
+                "songs": ["0000000000000001"],
+            },
+        }
 
     def _by_id(self, i):
         return next(s for s in self.songs_ if s["id"] == i)
@@ -144,7 +263,14 @@ class FakeLibrary:
 
     async def create(self, name, ids, description=None):
         self.calls.append(("create", name, ids, description))
-        self.lists["P9"] = {"id": "P9", "name": name, "smart": False, "kind": "none", "description": description or "", "songs": list(ids)}
+        self.lists["P9"] = {
+            "id": "P9",
+            "name": name,
+            "smart": False,
+            "kind": "none",
+            "description": description or "",
+            "songs": list(ids),
+        }
         return {"id": "P9", "name": name, "count": len(ids)}
 
     async def add(self, pid, ids):
@@ -156,8 +282,11 @@ class FakeLibrary:
         self.calls.append(("remove", pid, ids))
         before = self.lists[pid]["songs"]
         self.lists[pid]["songs"] = [i for i in before if i not in ids]
-        return {"name": self.lists[pid]["name"], "removed": len(before) - len(self.lists[pid]["songs"]),
-                "count": len(self.lists[pid]["songs"])}
+        return {
+            "name": self.lists[pid]["name"],
+            "removed": len(before) - len(self.lists[pid]["songs"]),
+            "count": len(self.lists[pid]["songs"]),
+        }
 
     async def rename(self, pid, name, description):
         self.calls.append(("rename", pid, name, description))
@@ -187,8 +316,24 @@ class FakeAPI:
     def __init__(self, signed_in=True):
         self.calls = []
         self.signed_in = signed_in
-        self.catalog = {"1440111111": {"id": "1440111111", "type": "songs", "name": "Windowlicker", "artist": "Aphex Twin", "album": "Windowlicker", "year": "1999"},
-                        "1440222222": {"id": "1440222222", "type": "songs", "name": "Idioteque", "artist": "Radiohead", "album": "Kid A", "year": "2000"}}
+        self.catalog = {
+            "1440111111": {
+                "id": "1440111111",
+                "type": "songs",
+                "name": "Windowlicker",
+                "artist": "Aphex Twin",
+                "album": "Windowlicker",
+                "year": "1999",
+            },
+            "1440222222": {
+                "id": "1440222222",
+                "type": "songs",
+                "name": "Idioteque",
+                "artist": "Radiohead",
+                "album": "Kid A",
+                "year": "2000",
+            },
+        }
         self.playlists_ = [{"id": "p.1", "type": "library-playlists", "name": "workout", "editable": True}]
         self.ratings = {}
 
@@ -200,6 +345,7 @@ class FakeAPI:
 
     def _need(self):
         from applemusic_api import AppleMusicError
+
         if not self.signed_in:
             raise AppleMusicError("Not signed in to Apple Music yet.")
 
@@ -226,15 +372,24 @@ class FakeAPI:
 
     async def recommendations(self, limit=10):
         self._need()
-        return [{"title": "Made for You", "items": [{"id": "pl.x", "type": "playlists", "name": "Chill Mix", "curator": "Apple Music"}]}]
+        return [
+            {
+                "title": "Made for You",
+                "items": [{"id": "pl.x", "type": "playlists", "name": "Chill Mix", "curator": "Apple Music"}],
+            }
+        ]
 
     async def find_artist(self, name):
         return {"id": "77", "type": "artists", "name": "Radiohead"}
 
     async def artist(self, aid):
-        return {"artist": {"id": aid, "type": "artists", "name": "Radiohead", "genre": "Alternative"},
-                "top-songs": [self.catalog["1440222222"]], "similar-artists": [{"id": "78", "type": "artists", "name": "Thom Yorke"}],
-                "latest-release": [], "full-albums": []}
+        return {
+            "artist": {"id": aid, "type": "artists", "name": "Radiohead", "genre": "Alternative"},
+            "top-songs": [self.catalog["1440222222"]],
+            "similar-artists": [{"id": "78", "type": "artists", "name": "Thom Yorke"}],
+            "latest-release": [],
+            "full-albums": [],
+        }
 
     async def genres(self):
         return [{"id": "18", "type": "genres", "name": "Hip-Hop/Rap"}, {"id": "17", "type": "genres", "name": "Dance"}]

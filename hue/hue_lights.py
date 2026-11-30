@@ -1,22 +1,43 @@
 """Light tools: see and change rooms, zones and lights."""
+
 from typing import Annotated, Literal
 
 from pydantic import Field
 
 from hue import HueError, clamp_mirek, color_to_xy, describe, light_body, match_all
-from hue_common import (READ, WRITE, Brightness, BrightnessChange, Color, ColorTemp, Effect, FadeSeconds, On,
-                        bridge, capable, group_of, light_name, light_names, mcp, put_lights, state, targets)
+from hue_common import (
+    READ,
+    WRITE,
+    Brightness,
+    BrightnessChange,
+    Color,
+    ColorTemp,
+    Effect,
+    FadeSeconds,
+    On,
+    bridge,
+    capable,
+    group_of,
+    light_name,
+    light_names,
+    mcp,
+    put_lights,
+    state,
+    targets,
+)
 
 DIM_NOTE_BELOW = 20  # "turn on the living room" at 3% should say so
 
 
 def _clamped(home, body: dict):
     """body, with its colour temperature clamped to each light's range."""
+
     def for_light(light_id: str) -> dict:
         if "color_temperature" not in body:
             return body
         mirek = clamp_mirek(body["color_temperature"]["mirek"], home.lights[light_id])
         return {**body, "color_temperature": {"mirek": mirek}}
+
     return for_light
 
 
@@ -39,21 +60,25 @@ async def list_home() -> str:
     home = await bridge().home()
     lines = []
     for g in sorted(home.groups.values(), key=lambda g: (g.kind, g.name)):
-        names = [f"{light_name(home, l)} ({state(home.lights[l])})"
-                 for l in g.lights if l in home.lights]
+        names = [f"{light_name(home, l)} ({state(home.lights[l])})" for l in g.lights if l in home.lights]
         lights = ", ".join(names) if g.kind == "room" else f"{len(names)} lights"
-        scenes = ", ".join(sorted(s["metadata"]["name"] for s in home.scenes.values()
-                                  if s["group"]["rid"] == g.id))
-        lines.append(f"{g.name} [{g.kind}, {state(home.grouped.get(g.grouped_light, {}))}] "
-                     f"lights: {lights or 'none'}; scenes: {scenes or 'none'}")
+        scenes = ", ".join(sorted(s["metadata"]["name"] for s in home.scenes.values() if s["group"]["rid"] == g.id))
+        lines.append(
+            f"{g.name} [{g.kind}, {state(home.grouped.get(g.grouped_light, {}))}] "
+            f"lights: {lights or 'none'}; scenes: {scenes or 'none'}"
+        )
     return "\n".join(lines) or "No rooms are set up on the Hue Bridge."
 
 
 @mcp.tool(annotations=WRITE)
 async def set_room(
     name: Annotated[str, Field(description="Room or zone, e.g. 'living room'")],
-    on: On = None, brightness: Brightness = None, brightness_change: BrightnessChange = None,
-    color_temp: ColorTemp = None, color: Color = None, effect: Effect = None,
+    on: On = None,
+    brightness: Brightness = None,
+    brightness_change: BrightnessChange = None,
+    color_temp: ColorTemp = None,
+    color: Color = None,
+    effect: Effect = None,
     fade_seconds: FadeSeconds = None,
 ) -> str:
     """Change a whole room or zone: on/off, brightness (absolute or relative), white
@@ -109,9 +134,15 @@ def _dim_note(home, group, body: dict) -> str:
 @mcp.tool(annotations=WRITE)
 async def set_light(
     name: Annotated[str, Field(description="One light, e.g. 'floor lamp'")],
-    on: On = None, brightness: Brightness = None, brightness_change: BrightnessChange = None,
-    color_temp: ColorTemp = None, color: Color = None, effect: Effect = None,
-    gradient: Annotated[list[str] | None, Field(description="Gradient lightstrips only: 2–5 colours along the strip")] = None,
+    on: On = None,
+    brightness: Brightness = None,
+    brightness_change: BrightnessChange = None,
+    color_temp: ColorTemp = None,
+    color: Color = None,
+    effect: Effect = None,
+    gradient: Annotated[
+        list[str] | None, Field(description="Gradient lightstrips only: 2–5 colours along the strip")
+    ] = None,
     fade_seconds: FadeSeconds = None,
 ) -> str:
     """Change a single light (every bulb sharing that name): on/off, brightness, white
@@ -148,8 +179,12 @@ async def set_light(
                 raise HueError(f"{label} can't change {words}.")
     if len(ids) > 1:
         label += f" ({len(ids)} lights)"
-    return describe(label, body) + (", " + ", ".join(parts) if parts else "") + note + \
-        await put_lights(home, ids, _clamped(home, body))
+    return (
+        describe(label, body)
+        + (", " + ", ".join(parts) if parts else "")
+        + note
+        + await put_lights(home, ids, _clamped(home, body))
+    )
 
 
 @mcp.tool(annotations=WRITE)
@@ -173,8 +208,10 @@ async def identify_light(name: Annotated[str, Field(description="Light name")]) 
 @mcp.tool(annotations=WRITE)
 async def timed_effect(
     name: Annotated[str, Field(description="Room, zone or light")],
-    effect: Annotated[Literal["sunrise", "sunset", "none"], Field(description="sunrise starts from off and "
-                                                                            "slowly brightens; sunset slowly dims to off")],
+    effect: Annotated[
+        Literal["sunrise", "sunset", "none"],
+        Field(description="sunrise starts from off and slowly brightens; sunset slowly dims to off"),
+    ],
     minutes: Annotated[int, Field(ge=1, le=360, description="How long it takes")] = 30,
 ) -> str:
     """A slow sunrise or sunset on a room or light, e.g. a gentle wake-up right now."""
@@ -191,8 +228,10 @@ async def timed_effect(
 @mcp.tool(annotations=WRITE)
 async def signal(
     name: Annotated[str, Field(description="Room, zone or light")],
-    kind: Annotated[Literal["on_off", "on_off_color", "alternating"],
-                    Field(description="on_off blinks; on_off_color blinks one colour; alternating swaps two colours")],
+    kind: Annotated[
+        Literal["on_off", "on_off_color", "alternating"],
+        Field(description="on_off blinks; on_off_color blinks one colour; alternating swaps two colours"),
+    ],
     seconds: Annotated[int, Field(ge=1, le=3600, description="How long to keep signalling")] = 10,
     colors: Annotated[list[str] | None, Field(description="1 colour for on_off_color, 2 for alternating")] = None,
 ) -> str:
@@ -214,9 +253,13 @@ async def signal(
 @mcp.tool(annotations=WRITE)
 async def set_power_on(
     name: Annotated[str, Field(description="Room, zone or light")],
-    preset: Annotated[Literal["safety", "powerfail", "last_on_state"],
-                      Field(description="safety: bright warm white; powerfail: stay off if it was off; "
-                                        "last_on_state: come back as it was")],
+    preset: Annotated[
+        Literal["safety", "powerfail", "last_on_state"],
+        Field(
+            description="safety: bright warm white; powerfail: stay off if it was off; "
+            "last_on_state: come back as it was"
+        ),
+    ],
 ) -> str:
     """What lights do when their power comes back (after a power cut or a wall switch)."""
     home = await bridge().home()

@@ -9,6 +9,7 @@ Sources, each independent (one failing doesn't stop the others):
 Safe to rerun: Apple files are only re-read when they change, and a changed file's
 partials replace the old ones. Run hourly by launchd (com.nicholai.health-import).
 """
+
 import datetime as dt
 import glob
 import json
@@ -24,8 +25,7 @@ import host
 
 TZ = ZoneInfo(host.TIMEZONE)
 APPLE_EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.timezone.utc)
-APPLE_BASE = os.path.expanduser(
-    "~/Library/Mobile Documents/iCloud~com~ifunography~HealthExport/Documents/AutoSync")
+APPLE_BASE = os.path.expanduser("~/Library/Mobile Documents/iCloud~com~ifunography~HealthExport/Documents/AutoSync")
 SF_DATALESS = 0x40000000  # an iCloud placeholder whose contents aren't downloaded
 KG_METRICS = {"weight_body_mass", "lean_body_mass"}
 SKIP_FIELDS = {"start", "end", "date"}
@@ -43,10 +43,11 @@ def log(msg: str) -> None:
 def decode_frames(raw: bytes) -> tuple[list[dict], int]:
     """Every JSON chunk in a .hae file, and how many chunks failed to decode."""
     import liblzfse
+
     frames, bad = [], 0
     for m in re.finditer(rb"bvx[124n\-]", raw):
         try:
-            frames.append(json.loads(liblzfse.decompress(raw[m.start():])))
+            frames.append(json.loads(liblzfse.decompress(raw[m.start() :])))
         except Exception:
             bad += 1
     return frames, bad
@@ -83,7 +84,7 @@ def request_download(paths: list[str]) -> None:
     arrive within seconds; asking for a folder does nothing, so name every file."""
     for i in range(0, len(paths), 500):
         try:
-            subprocess.run(["brctl", "download", *paths[i:i + 500]], capture_output=True, timeout=60)
+            subprocess.run(["brctl", "download", *paths[i : i + 500]], capture_output=True, timeout=60)
         except subprocess.TimeoutExpired:
             log("apple: iCloud download request timed out; the next run asks again")
 
@@ -112,8 +113,9 @@ def _read(path: str) -> bytes | None:
 
 def _redo_daily(db, pairs) -> None:
     for metric, date in pairs:
-        rows = db.execute("select n, total, lo, hi, last_ts, last_value, unit from partials where metric=? and date=?",
-                          (metric, date)).fetchall()
+        rows = db.execute(
+            "select n, total, lo, hi, last_ts, last_value, unit from partials where metric=? and date=?", (metric, date)
+        ).fetchall()
         if not rows:
             db.execute("delete from daily where metric=? and date=?", (metric, date))
             continue
@@ -146,8 +148,10 @@ def _import_metric_file(db, path: str, raw: bytes) -> int:
                 value, unit = value * 100, "%"
             groups.setdefault((name, when.date().isoformat()), []).append((when.isoformat(), value))
             units[name] = unit
-    db.executemany("insert into partials values (?,?,?,?,?,?,?,?,?,?)",
-                   [(m, d, fid, *hdb.partial(r), units[m]) for (m, d), r in groups.items()])
+    db.executemany(
+        "insert into partials values (?,?,?,?,?,?,?,?,?,?)",
+        [(m, d, fid, *hdb.partial(r), units[m]) for (m, d), r in groups.items()],
+    )
     _redo_daily(db, old | set(groups))
     return sum(len(r) for r in groups.values())
 
@@ -160,11 +164,21 @@ def _import_workout_file(db, path: str, raw: bytes) -> int:
     start, end = local_dt(w["start"]), local_dt(w["end"])
     wid = COPY_SUFFIX.sub("", os.path.basename(path)[:-4]).split("_")[-1]
     hr = (w.get("heartRateStatistics") or {}).get("average")
-    db.execute("insert or replace into workouts (id, source, date, start, end, type, duration_min, kcal, avg_hr)"
-               " values (?,?,?,?,?,?,?,?,?)",
-               (wid, "apple", start.date().isoformat(), start.isoformat(), end.isoformat(),
-                (w.get("activity") or {}).get("code", "workout"), round(w.get("duration", 0) / 60, 1),
-                w.get("activeEnergy"), hr))
+    db.execute(
+        "insert or replace into workouts (id, source, date, start, end, type, duration_min, kcal, avg_hr)"
+        " values (?,?,?,?,?,?,?,?,?)",
+        (
+            wid,
+            "apple",
+            start.date().isoformat(),
+            start.isoformat(),
+            end.isoformat(),
+            (w.get("activity") or {}).get("code", "workout"),
+            round(w.get("duration", 0) / 60, 1),
+            w.get("activeEnergy"),
+            hr,
+        ),
+    )
     return 1
 
 
@@ -199,8 +213,9 @@ def import_apple(db, base: str = APPLE_BASE) -> int:
     (or a rerun a minute later) picks them up.
     """
     done, waiting = 0, []
-    paths = sorted(glob.glob(os.path.join(base, "HealthMetrics", "*", "*.hae"))) + \
-        sorted(glob.glob(os.path.join(base, "Workouts", "*.hae")))
+    paths = sorted(glob.glob(os.path.join(base, "HealthMetrics", "*", "*.hae"))) + sorted(
+        glob.glob(os.path.join(base, "Workouts", "*.hae"))
+    )
     for path in _drop_conflict_copies(db, paths):
         mtime = os.path.getmtime(path)  # before reading, so a rewrite mid-read is caught next run
         if not _changed(db, path):
@@ -218,8 +233,10 @@ def import_apple(db, base: str = APPLE_BASE) -> int:
         except Exception as e:  # one bad file mustn't stop the rest; it's retried when it changes
             db.rollback()
             log(f"apple: skipped {path.split('AutoSync/')[-1]}: {type(e).__name__}: {e}")
-        db.execute("insert into files (path, mtime) values (?, ?) on conflict(path) do update set mtime=excluded.mtime",
-                   (path, mtime))
+        db.execute(
+            "insert into files (path, mtime) values (?, ?) on conflict(path) do update set mtime=excluded.mtime",
+            (path, mtime),
+        )
         db.commit()
     if waiting:
         log(f"apple: {len(waiting)} file(s) not downloaded from iCloud yet; asked for them")
@@ -234,10 +251,15 @@ def hevy_fetcher(key: str):
     import httpx
 
     def fetch(page: int) -> dict:
-        r = httpx.get("https://api.hevyapp.com/v1/workouts", params={"page": page, "pageSize": 10},
-                      headers={"api-key": key}, timeout=30)
+        r = httpx.get(
+            "https://api.hevyapp.com/v1/workouts",
+            params={"page": page, "pageSize": 10},
+            headers={"api-key": key},
+            timeout=30,
+        )
         r.raise_for_status()
         return r.json()
+
     return fetch
 
 
@@ -255,20 +277,39 @@ def import_hevy(db, fetch_page) -> int:
         end = dt.datetime.fromisoformat(w["end_time"]).astimezone(TZ)
         work = [s for e in w.get("exercises", []) for s in e.get("sets", []) if s.get("type") != "warmup"]
         volume = sum((s.get("weight_kg") or 0) * (s.get("reps") or 0) for s in work)
-        detail = [{"title": e["title"], "sets": [[s.get("weight_kg"), s.get("reps"), s.get("type")] for s in e.get("sets", [])]}
-                  for e in w.get("exercises", [])]
-        db.execute("insert or replace into workouts (id, source, date, start, end, type, duration_min, volume_kg, sets, detail)"
-                   " values (?,?,?,?,?,?,?,?,?,?)",
-                   (w["id"], "hevy", start.date().isoformat(), start.isoformat(), end.isoformat(), w.get("title", "workout"),
-                    round((end - start).total_seconds() / 60, 1), round(volume, 1), len(work), json.dumps(detail)))
+        detail = [
+            {
+                "title": e["title"],
+                "sets": [[s.get("weight_kg"), s.get("reps"), s.get("type")] for s in e.get("sets", [])],
+            }
+            for e in w.get("exercises", [])
+        ]
+        db.execute(
+            "insert or replace into workouts (id, source, date, start, end, type, duration_min, volume_kg, sets, detail)"
+            " values (?,?,?,?,?,?,?,?,?,?)",
+            (
+                w["id"],
+                "hevy",
+                start.date().isoformat(),
+                start.isoformat(),
+                end.isoformat(),
+                w.get("title", "workout"),
+                round((end - start).total_seconds() / 60, 1),
+                round(volume, 1),
+                len(work),
+                json.dumps(detail),
+            ),
+        )
     db.commit()
     return len(workouts)
 
 
 def link_workouts(db) -> int:
     """Point Apple workouts that overlap a Hevy workout at it, so they aren't counted twice."""
-    hevy = [(i, dt.datetime.fromisoformat(s), dt.datetime.fromisoformat(e))
-            for i, s, e in db.execute("select id, start, end from workouts where source='hevy'")]
+    hevy = [
+        (i, dt.datetime.fromisoformat(s), dt.datetime.fromisoformat(e))
+        for i, s, e in db.execute("select id, start, end from workouts where source='hevy'")
+    ]
     linked = 0
     for wid, s, e in db.execute("select id, start, end from workouts where source='apple'").fetchall():
         s, e = dt.datetime.fromisoformat(s), dt.datetime.fromisoformat(e)
@@ -309,12 +350,22 @@ async def import_eight_sleep(db, fetch_days, today: dt.date | None = None) -> in
         for d in await fetch_days(start.isoformat(), end.isoformat()):
             q = d.get("sleepQualityScore") or {}
             ts = [s.get("timeseries") or {} for s in d.get("sessions") or []]
-            db.execute("insert or replace into sleep values (?,?,?,?,?,?,?,?,?,?,?)", (
-                d["day"], d.get("score"), _minutes(d.get("sleepDuration")), _minutes(d.get("deepDuration")),
-                _minutes(d.get("remDuration")), _minutes(d.get("lightDuration")), _current(q.get("hrv")),
-                _current(q.get("heartRate")), _current(q.get("respiratoryRate")),
-                _mean([p for t in ts for p in t.get("tempBedC", [])]),
-                _mean([p for t in ts for p in t.get("tempRoomC", [])])))
+            db.execute(
+                "insert or replace into sleep values (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    d["day"],
+                    d.get("score"),
+                    _minutes(d.get("sleepDuration")),
+                    _minutes(d.get("deepDuration")),
+                    _minutes(d.get("remDuration")),
+                    _minutes(d.get("lightDuration")),
+                    _current(q.get("hrv")),
+                    _current(q.get("heartRate")),
+                    _current(q.get("respiratoryRate")),
+                    _mean([p for t in ts for p in t.get("tempBedC", [])]),
+                    _mean([p for t in ts for p in t.get("tempRoomC", [])]),
+                ),
+            )
             n += 1
         start = end + dt.timedelta(days=1)
     db.commit()
@@ -323,13 +374,25 @@ async def import_eight_sleep(db, fetch_days, today: dt.date | None = None) -> in
 
 def eight_sleep_fetcher():
     import eightsleep_api
+
     es = eightsleep_api.EightSleep()
 
     async def fetch(start: str, end: str) -> list[dict]:
-        r = await es.request("GET", "client", "/users/{uid}/trends", params={
-            "tz": host.TIMEZONE, "from": start, "to": end, "include-main": "false",
-            "include-all-sessions": "true", "model-version": "v2"})
+        r = await es.request(
+            "GET",
+            "client",
+            "/users/{uid}/trends",
+            params={
+                "tz": host.TIMEZONE,
+                "from": start,
+                "to": end,
+                "include-main": "false",
+                "include-all-sessions": "true",
+                "model-version": "v2",
+            },
+        )
         return r.get("days", [])
+
     return fetch
 
 
@@ -345,6 +408,7 @@ def run_hevy(db) -> int:
 
 def run_eight_sleep(db) -> int:
     import asyncio
+
     return asyncio.run(import_eight_sleep(db, eight_sleep_fetcher()))
 
 
@@ -354,7 +418,11 @@ def main(argv: list[str] | None = None) -> int:
     path = argv[argv.index("--db") + 1] if "--db" in argv else hdb.DB_PATH
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
     db = hdb.connect(path)
-    sources = {"apple": lambda: import_apple(db), "hevy": lambda: run_hevy(db), "eight_sleep": lambda: run_eight_sleep(db)}
+    sources = {
+        "apple": lambda: import_apple(db),
+        "hevy": lambda: run_hevy(db),
+        "eight_sleep": lambda: run_eight_sleep(db),
+    }
     failed = 0
     for name, run in sources.items():
         if only and name != only:

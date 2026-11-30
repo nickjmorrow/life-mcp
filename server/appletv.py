@@ -3,6 +3,7 @@
 Every call runs through homepods._isolated (own thread and loop, one time limit): pyatv can block
 an event loop outright (seen live with the HomePods).
 """
+
 import asyncio
 import json
 import os
@@ -94,6 +95,7 @@ class AppleTV:
                 return await fn(atv)
             finally:
                 await _close(atv)
+
         try:
             return await _isolated(LABEL, work)
         except HomePodError as e:
@@ -106,37 +108,50 @@ class AppleTV:
             playing = await _timed(LABEL, atv.metadata.playing())
             app = _maybe(lambda: atv.metadata.app)  # pyatv: unavailable when nothing has played
             power = _maybe(lambda: atv.power.power_state.name.lower())
-            return {"power": power or "unknown", "app": app.name if app else None,
-                    "state": playing.device_state.name.lower(), "title": playing.title, "artist": playing.artist}
+            return {
+                "power": power or "unknown",
+                "app": app.name if app else None,
+                "state": playing.device_state.name.lower(),
+                "title": playing.title,
+                "artist": playing.artist,
+            }
+
         return await self._run(fn)
 
     async def power(self, on: bool) -> None:
         async def fn(atv):
             await _timed(LABEL, atv.power.turn_on() if on else atv.power.turn_off())
+
         await self._run(fn)
 
     async def apps(self) -> list[dict]:
         async def fn(atv):
             return [{"name": a.name, "id": a.identifier} for a in await _timed(LABEL, atv.apps.app_list())]
+
         return await self._run(fn)
 
     async def launch(self, name: str) -> str:
         async def fn(atv):
-            app = match_app(name, [{"name": a.name, "id": a.identifier} for a in await _timed(LABEL, atv.apps.app_list())])
+            app = match_app(
+                name, [{"name": a.name, "id": a.identifier} for a in await _timed(LABEL, atv.apps.app_list())]
+            )
             if atv.power.power_state.name.lower() != "on":
                 await _timed(LABEL, atv.power.turn_on())
             await _timed(LABEL, atv.apps.launch_app(app["id"]))
             return app["name"].replace("\xa0", " ")
+
         return await self._run(fn)
 
     async def control(self, action: str) -> None:
         async def fn(atv):
             rc = atv.remote_control
             try:
-                await _timed(LABEL, {"play": rc.play, "pause": rc.pause, "next": rc.next,
-                                     "previous": rc.previous}[action]())
+                await _timed(
+                    LABEL, {"play": rc.play, "pause": rc.pause, "next": rc.next, "previous": rc.previous}[action]()
+                )
             except pyatv.exceptions.NotSupportedError:
                 raise TVError(f"The Apple TV can't {action} right now (nothing playing?).")
+
         await self._run(fn)
 
     async def keys(self, keys: list[str]) -> None:
@@ -150,6 +165,7 @@ class AppleTV:
                 if i:
                     await asyncio.sleep(0.3)
                 await _timed(LABEL, getattr(rc, k)())
+
         await self._run(fn)
 
     async def volume(self, level: float | None, change: float | None) -> float:
@@ -161,10 +177,12 @@ class AppleTV:
                 return target
             except pyatv.exceptions.NotSupportedError:
                 raise TVError("The Apple TV can't change volume right now (nothing playing?).")
+
         return await self._run(fn)
 
     async def type_text(self, text: str, mode: str) -> str:
         """Type into the text field selected on screen: replace what's there, append, or clear. Returns the field."""
+
         async def fn(atv):
             kb = atv.keyboard
             if kb.text_focus_state != KeyboardFocusState.Focused:
@@ -176,13 +194,16 @@ class AppleTV:
             else:
                 await _timed(LABEL, kb.text_set(text))
             return await _timed(LABEL, kb.text_get()) or ""
+
         return await self._run(fn)
 
     async def read_text(self) -> tuple[bool, str | None]:
         """Whether a text field is selected on screen, and what it says."""
+
         async def fn(atv):
             kb = atv.keyboard
             if kb.text_focus_state != KeyboardFocusState.Focused:
                 return False, None
             return True, await _timed(LABEL, kb.text_get()) or ""
+
         return await self._run(fn)

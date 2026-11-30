@@ -8,8 +8,7 @@ import hue_common
 import hue_mcp
 from fake_bridge import FakeBridge
 from hue import Group
-from hue_automations import (go_to_sleep_config, parse_at, parse_days, schedule_config, timer_config,
-                             wake_up_config)
+from hue_automations import go_to_sleep_config, parse_at, parse_days, schedule_config, timer_config, wake_up_config
 
 ROOM = Group("r1", "Living room", "room", "g1", ["l1", "l2"])
 WHERE = [{"group": {"rid": "r1", "rtype": "room"}}]
@@ -25,12 +24,15 @@ def call(fake, tool, **args):
     return asyncio.run(go())
 
 
-@pytest.mark.parametrize("days,expected", [
-    ("weekdays", ["monday", "tuesday", "wednesday", "thursday", "friday"]),
-    ("weekends", ["saturday", "sunday"]),
-    ("every day", ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]),
-    (["Mon", "wed", "Friday"], ["monday", "wednesday", "friday"]),
-])
+@pytest.mark.parametrize(
+    "days,expected",
+    [
+        ("weekdays", ["monday", "tuesday", "wednesday", "thursday", "friday"]),
+        ("weekends", ["saturday", "sunday"]),
+        ("every day", ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]),
+        (["Mon", "wed", "Friday"], ["monday", "wednesday", "friday"]),
+    ],
+)
 def test_parse_days(days, expected):
     assert parse_days(days) == expected
 
@@ -40,14 +42,17 @@ def test_parse_days_bad():
         parse_days(["funday"])
 
 
-@pytest.mark.parametrize("at,expected", [
-    ("07:30", {"type": "time", "time": {"hour": 7, "minute": 30}}),
-    ("7am", {"type": "time", "time": {"hour": 7, "minute": 0}}),
-    ("10:15 pm", {"type": "time", "time": {"hour": 22, "minute": 15}}),
-    ("12am", {"type": "time", "time": {"hour": 0, "minute": 0}}),
-    ("sunset", {"type": "sunset"}),
-    ("Sunrise", {"type": "sunrise"}),
-])
+@pytest.mark.parametrize(
+    "at,expected",
+    [
+        ("07:30", {"type": "time", "time": {"hour": 7, "minute": 30}}),
+        ("7am", {"type": "time", "time": {"hour": 7, "minute": 0}}),
+        ("10:15 pm", {"type": "time", "time": {"hour": 22, "minute": 15}}),
+        ("12am", {"type": "time", "time": {"hour": 0, "minute": 0}}),
+        ("sunset", {"type": "sunset"}),
+        ("Sunrise", {"type": "sunrise"}),
+    ],
+)
 def test_parse_at(at, expected):
     assert parse_at(at) == expected
 
@@ -59,25 +64,41 @@ def test_parse_at_bad():
 
 def test_schedule_config():
     cfg = schedule_config(ROOM, {"rid": "s2", "rtype": "scene"}, parse_at("7am"), ["monday"], 10)
-    assert cfg == {"what": [{"group": {"rid": "r1", "rtype": "room"}, "recall": {"rid": "s2", "rtype": "scene"}}],
-                   "when_extended": {"recurrence_days": ["monday"],
-                                     "start_at": {"time_point": {"type": "time", "time": {"hour": 7, "minute": 0}},
-                                                  "transition": {"minutes": 10}}},
-                   "where": WHERE}
+    assert cfg == {
+        "what": [{"group": {"rid": "r1", "rtype": "room"}, "recall": {"rid": "s2", "rtype": "scene"}}],
+        "when_extended": {
+            "recurrence_days": ["monday"],
+            "start_at": {
+                "time_point": {"type": "time", "time": {"hour": 7, "minute": 0}},
+                "transition": {"minutes": 10},
+            },
+        },
+        "where": WHERE,
+    }
 
 
 def test_wake_sleep_timer_configs():
     tp = parse_at("6:45")
     assert wake_up_config(ROOM, tp, ["monday"], 30, 80) == {
-        "end_brightness": 80.0, "fade_in_duration": {"seconds": 1800}, "style": "sunrise",
-        "when": {"recurrence_days": ["monday"], "time_point": tp}, "where": WHERE}
+        "end_brightness": 80.0,
+        "fade_in_duration": {"seconds": 1800},
+        "style": "sunrise",
+        "when": {"recurrence_days": ["monday"], "time_point": tp},
+        "where": WHERE,
+    }
     assert go_to_sleep_config(ROOM, tp, ["monday"], 20) == {
-        "end_state": "turn_off", "fade_out_duration": {"seconds": 1200}, "style": "basic",
-        "when": {"recurrence_days": ["monday"], "time_point": tp}, "where": WHERE}
+        "end_state": "turn_off",
+        "fade_out_duration": {"seconds": 1200},
+        "style": "basic",
+        "when": {"recurrence_days": ["monday"], "time_point": tp},
+        "where": WHERE,
+    }
     off = {"rid": "rc-off", "rtype": "recipe"}
-    assert timer_config(ROOM, 10, off) == {"duration": {"seconds": 600},
-                                           "what": [{"group": {"rid": "r1", "rtype": "room"}, "recall": off}],
-                                           "where": WHERE}
+    assert timer_config(ROOM, 10, off) == {
+        "duration": {"seconds": 600},
+        "what": [{"group": {"rid": "r1", "rtype": "room"}, "recall": off}],
+        "where": WHERE,
+    }
 
 
 def test_list_automations():
@@ -88,15 +109,18 @@ def test_list_automations():
 
 def test_set_automation_enabled_trailing_space():
     fake = FakeBridge()
-    assert call(fake, "set_automation_enabled", name="turn off everything", enabled=False) == \
-        "Turn off everything is now off"
+    assert (
+        call(fake, "set_automation_enabled", name="turn off everything", enabled=False)
+        == "Turn off everything is now off"
+    )
     assert fake.puts == [("behavior_instance", "a2", {"enabled": False})]
 
 
 def test_create_schedule_scene():
     fake = FakeBridge()
-    out = call(fake, "create_schedule", name="Evening", room="living room", scene="relax", at="sunset",
-               days="every day")
+    out = call(
+        fake, "create_schedule", name="Evening", room="living room", scene="relax", at="sunset", days="every day"
+    )
     assert out == "Created 'Evening': Living room → Relax at sunset every day"
     rtype, body = fake.posts[0]
     assert rtype == "behavior_instance" and body["script_id"] == "sc-schedule" and body["enabled"] is True

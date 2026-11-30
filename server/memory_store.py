@@ -35,6 +35,7 @@ the files, it calls it once it holds the lock); `on_change` can add such files t
 Text is flattened to one line and refused if it has invisible control characters. A caller's `guard` sees every new
 text before anything is written. Refusals raise MemoryError_, worded for the model to read.
 """
+
 import dataclasses
 import datetime as dt
 import difflib
@@ -124,8 +125,10 @@ def _clean(text: str, what: str) -> str:
     """One line of plain text: whitespace (newlines included) collapsed, invisible characters refused."""
     bad = _INVISIBLE.search(text)
     if bad:
-        raise MemoryError_(f"The {what} has an invisible character (U+{ord(bad.group()):04X}), which isn't allowed "
-                           "because it can hide text from a reader. Retype it without.")
+        raise MemoryError_(
+            f"The {what} has an invisible character (U+{ord(bad.group()):04X}), which isn't allowed "
+            "because it can hide text from a reader. Retype it without."
+        )
     text = " ".join(text.split())
     if not text:
         raise MemoryError_(f"The {what} is empty.")
@@ -166,8 +169,10 @@ def _earliest_review(*reviews: str | None) -> str | None:
 def _source(value: str) -> str:
     value = " ".join(str(value).split())
     if not _SOURCE.match(value) or _REVIEW.match(value):  # "review <date>" would read back as a review date
-        raise MemoryError_("The source should be a short plain label such as phone, web or claude code "
-                           "(letters and numbers, no commas or brackets).")
+        raise MemoryError_(
+            "The source should be a short plain label such as phone, web or claude code "
+            "(letters and numbers, no commas or brackets)."
+        )
     return value
 
 
@@ -200,7 +205,7 @@ def _where(topic: str, e: Entry) -> str:
 
 
 def _snippet(text: str) -> str:
-    return text if len(text) <= _SNIPPET else text[:_SNIPPET - 1] + "\u2026"
+    return text if len(text) <= _SNIPPET else text[: _SNIPPET - 1] + "\u2026"
 
 
 def _parse_date(value: str) -> dt.date | None:
@@ -223,7 +228,7 @@ def _parse_similar(similar: str | None) -> tuple[bool, str | None]:
     if value == "add":
         return True, None
     if value.startswith("replace:"):
-        target = value[len("replace:"):].strip().strip("[]")
+        target = value[len("replace:") :].strip().strip("[]")
         if _ID.match(target):
             return False, target
     raise MemoryError_(f"similar must be 'add' (keep both) or 'replace:<id>' (close the old entry), not '{similar}'.")
@@ -275,9 +280,15 @@ def _write_atomic(path: Path, text: str) -> None:
 def _git_env() -> dict[str, str]:
     """git's environment: ours alone. No GIT_* leftovers, no user or system config (signing, hooks, identity)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_AUTHOR_NAME=_AUTHOR, GIT_AUTHOR_EMAIL=_EMAIL, GIT_COMMITTER_NAME=_AUTHOR,
-               GIT_COMMITTER_EMAIL=_EMAIL, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
-               GIT_TERMINAL_PROMPT="0")
+    env.update(
+        GIT_AUTHOR_NAME=_AUTHOR,
+        GIT_AUTHOR_EMAIL=_EMAIL,
+        GIT_COMMITTER_NAME=_AUTHOR,
+        GIT_COMMITTER_EMAIL=_EMAIL,
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_TERMINAL_PROMPT="0",
+    )
     return env
 
 
@@ -310,8 +321,10 @@ class _Doc:
             lines.pop()
         head = _HEADER.match(lines[0]) if lines else None
         if not head:
-            raise MemoryError_(f"The memory file for '{name}' doesn't start with a header like "
-                               f"'# {name} (x): what it holds'. Fix the file by hand before using memory.")
+            raise MemoryError_(
+                f"The memory file for '{name}' doesn't start with a header like "
+                f"'# {name} (x): what it holds'. Fix the file by hand before using memory."
+            )
         body = lines[1:]
         while body and not body[0].strip():
             body.pop(0)
@@ -436,8 +449,9 @@ class _Tx:
         name = _topic_name(topic)
         if name == ARCHIVE:
             if saving:
-                raise MemoryError_("Nothing is saved to the archive directly: entries move there when they end "
-                                   "or are replaced.")
+                raise MemoryError_(
+                    "Nothing is saved to the archive directly: entries move there when they end or are replaced."
+                )
             return self.doc(ARCHIVE)
         if name not in self.store._names():
             raise self.store._unknown(name, saving)
@@ -497,9 +511,11 @@ class _Tx:
         core = self.docs.get(CORE)
         if core and core.size() > CORE_LIMIT and core.size() > self.base_size[CORE]:
             others = ", ".join(n for n in self.store._names() if n != CORE) or "none exist yet"
-            raise MemoryError_(f"Core is full: it would hold {core.size():,} characters and the limit is "
-                               f"{CORE_LIMIT:,}. Core is only for facts that change most answers; save this to a "
-                               f"topic instead ({others}).")
+            raise MemoryError_(
+                f"Core is full: it would hold {core.size():,} characters and the limit is "
+                f"{CORE_LIMIT:,}. Core is only for facts that change most answers; save this to a "
+                f"topic instead ({others})."
+            )
 
     def changes(self) -> list[tuple[str, str | None]]:
         """(path, new text or None to delete) for what changed, in a safe order: files that gain entries first, files
@@ -533,10 +549,18 @@ class MemoryStore:
     own (`lock_path`, default `<git dir>/agent.lock`), shared with whatever else commits there, and never a file inside
     `root`. `after_commit(sha)` runs once the lock is released (a push, say); its failure never fails the write."""
 
-    def __init__(self, root: Path, guard: Callable[[str], None] | None = None, commit: bool = True,
-                 on_change: Callable[["MemoryStore"], dict[str, str]] | None = None, *,
-                 repo: Path | None = None, branch: str | None = None, lock_path: Path | None = None,
-                 after_commit: Callable[[str], None] | None = None):
+    def __init__(
+        self,
+        root: Path,
+        guard: Callable[[str], None] | None = None,
+        commit: bool = True,
+        on_change: Callable[["MemoryStore"], dict[str, str]] | None = None,
+        *,
+        repo: Path | None = None,
+        branch: str | None = None,
+        lock_path: Path | None = None,
+        after_commit: Callable[[str], None] | None = None,
+    ):
         self.root = Path(root)
         self.guard = guard
         self.commit = commit
@@ -584,8 +608,9 @@ class MemoryStore:
                 hay = _norm(f"{doc.name} {r.entry.under or ''} {r.entry.text}")
                 if all(w in hay for w in words):
                     found.setdefault(r.entry.under, []).append(_entry_line(r.entry))
-            blocks += [doc.name + (f" / {group}" if group else "") + "\n" + "\n".join(lines)
-                       for group, lines in found.items()]
+            blocks += [
+                doc.name + (f" / {group}" if group else "") + "\n" + "\n".join(lines) for group, lines in found.items()
+            ]
         if not blocks:
             return f"Nothing about '{word.strip()}' in memory. Topics: {', '.join(self._names())}."
         return "\n".join(blocks)
@@ -634,8 +659,15 @@ class MemoryStore:
 
     # -- writing --
 
-    def save(self, text: str, topic: str, source: str, under: str | None = None, review: str | None = None,
-             similar: str | None = None) -> str:
+    def save(
+        self,
+        text: str,
+        topic: str,
+        source: str,
+        under: str | None = None,
+        review: str | None = None,
+        similar: str | None = None,
+    ) -> str:
         text = self._text(text)
         source = _source(source)
         group = self._text(under, "group name", _GROUP_MAX) if under and under.strip() else None
@@ -643,8 +675,7 @@ class MemoryStore:
         add, replace_id = _parse_similar(similar)
         return self._write(lambda tx: self._save(tx, text, topic, source, group, due, add, replace_id))
 
-    def update(self, entry_id: str, text: str | None = None, remove: bool = False,
-               review: str | None = None) -> str:
+    def update(self, entry_id: str, text: str | None = None, remove: bool = False, review: str | None = None) -> str:
         """Change an entry's text and/or review date, or (with no arguments) confirm it's still true: the date
         becomes today. A review date that had come due is cleared by the update, since that was the review;
         `review never` stays unless a new setting is passed."""
@@ -720,8 +751,11 @@ class MemoryStore:
     def _names(self) -> list[str]:
         """core, then the existing topic files by name (never the archive)."""
         directory = self.root / "topics"
-        found = sorted(p.stem for p in directory.glob("*.md")
-                       if _NAME.match(p.stem) and p.stem not in (CORE, ARCHIVE)) if directory.is_dir() else []
+        found = (
+            sorted(p.stem for p in directory.glob("*.md") if _NAME.match(p.stem) and p.stem not in (CORE, ARCHIVE))
+            if directory.is_dir()
+            else []
+        )
         return [CORE, *found]
 
     def _load(self, name: str) -> _Doc | None:
@@ -745,8 +779,9 @@ class MemoryStore:
         names = ", ".join(self._names())
         if saving:
             return MemoryError_(f"There's no topic called '{name}'. Save it to one of: {names}.")
-        return MemoryError_(f"There's no topic called '{name}'. Topics: {names}. "
-                            "(Ask for 'archive' to see facts that ended.)")
+        return MemoryError_(
+            f"There's no topic called '{name}'. Topics: {names}. (Ask for 'archive' to see facts that ended.)"
+        )
 
     def _read_marks(self) -> dict[str, int]:
         try:
@@ -767,16 +802,27 @@ class MemoryStore:
 
     # -- the operations (each runs inside _write, holding the lock) --
 
-    def _save(self, tx: _Tx, text: str, topic: str, source: str, group: str | None, review: str | None,
-              add: bool, replace_id: str | None) -> str:
+    def _save(
+        self,
+        tx: _Tx,
+        text: str,
+        topic: str,
+        source: str,
+        group: str | None,
+        review: str | None,
+        add: bool,
+        replace_id: str | None,
+    ) -> str:
         doc = tx.topic(topic, saving=True)
         old_doc = None
         if replace_id:
             try:
                 old_doc, _ = tx.find(replace_id, archive=False)
             except MemoryError_:
-                raise MemoryError_(f"similar='replace:{replace_id}' names an entry that isn't in memory. Use an id "
-                                   "from the held list, or similar='add' to keep both.") from None
+                raise MemoryError_(
+                    f"similar='replace:{replace_id}' names an entry that isn't in memory. Use an id "
+                    "from the held list, or similar='add' to keep both."
+                ) from None
         key = _norm(text)
         close = []  # (similarity, topic, entry) for everything live that's near this text, in any topic or group
         for other in tx.all_docs(archive=False):
@@ -786,15 +832,19 @@ class MemoryStore:
         close.sort(key=lambda match: -match[0])
         # An exact repeat is skipped only within its own group (the same sentence under two apps can both be true);
         # anything similar, anywhere, holds the save until the caller says add or replace.
-        repeats = [e for ratio, _, e in close
-                   if ratio >= SAME_RATIO and (e.under or "").lower() == (group or "").lower()]
+        repeats = [
+            e for ratio, _, e in close if ratio >= SAME_RATIO and (e.under or "").lower() == (group or "").lower()
+        ]
         if repeats:
             return f"Already in memory as [{repeats[0].id}]; nothing saved."
         if close and not add and not replace_id:
-            shown = ", ".join(f"[{e.id}] {_snippet(e.text)} ({_where(topic_name, e)})"
-                              for _, topic_name, e in close[:_HELD_SHOWN])
-            return (f"Held: similar entries {shown}. Call memory_save again with similar='add' to keep both, "
-                    "or similar='replace:<id>' to close the old one.")
+            shown = ", ".join(
+                f"[{e.id}] {_snippet(e.text)} ({_where(topic_name, e)})" for _, topic_name, e in close[:_HELD_SHOWN]
+            )
+            return (
+                f"Held: similar entries {shown}. Call memory_save again with similar='add' to keep both, "
+                "or similar='replace:<id>' to close the old one."
+            )
 
         entry_id = tx.new_id(doc.prefix)
         notes = []
@@ -803,8 +853,10 @@ class MemoryStore:
             notes.append(f"[{replace_id}] is closed and kept in the archive.")
         doc.insert([_line(0, entry_id, text, today(), source, review)], group)
         if doc.name != CORE and doc.size() > TOPIC_SOFT:
-            notes.append(f"{doc.name} now holds {doc.size():,} characters, past the {TOPIC_SOFT:,} a topic should "
-                         "stay under, so the weekly review will split it.")
+            notes.append(
+                f"{doc.name} now holds {doc.size():,} characters, past the {TOPIC_SOFT:,} a topic should "
+                "stay under, so the weekly review will split it."
+            )
         tx.message = f"memory: save {entry_id} ({source})" + (f", archive {replace_id}" if replace_id else "")
         said = "".join(" " + n for n in notes)
         return f"Saved [{entry_id}].{said} End your reply with: saved to memory: {text}"
@@ -844,7 +896,7 @@ class MemoryStore:
             raise MemoryError_(f"[{entry_id}] is already in {dest.name}.")
         start, end = src.span(row)
         indent = "  " * row.entry.depth
-        lines = [ln[len(indent):] if ln.startswith(indent) else ln for ln in src.body[start:end]]
+        lines = [ln[len(indent) :] if ln.startswith(indent) else ln for ln in src.body[start:end]]
         src.remove(start, end)
         dest.insert(lines, row.entry.under)
         tx.message = f"memory: move {entry_id} to {dest.name}"
@@ -859,8 +911,9 @@ class MemoryStore:
             if doc.name == ARCHIVE:
                 raise MemoryError_(f"[{entry_id}] is in the archive; archived entries can't be merged.")
         if keep_doc is gone_doc and (gone in keep_doc.subtree(keep) or keep in gone_doc.subtree(gone)):
-            raise MemoryError_("An entry can't be merged with a detail nested under it, or with what it's "
-                               "nested under.")
+            raise MemoryError_(
+                "An entry can't be merged with a detail nested under it, or with what it's nested under."
+            )
         k, g = keep.entry, gone.entry
         date = max((d for d in (k.date, g.date) if d), default=today())  # a merge isn't a review: the newer date stands
         review = _earliest_review(k.review, g.review)  # a date still applies; never only if both have no date
@@ -873,8 +926,10 @@ class MemoryStore:
     def _split(self, tx: _Tx, topic: str, groups: dict[str, list[str]], about: dict[str, str]) -> str:
         name = _topic_name(topic)
         if name in (CORE, ARCHIVE):
-            raise MemoryError_(f"The {name} can't be split: it's one file by design"
-                               + (", so move entries out of it instead." if name == CORE else "."))
+            raise MemoryError_(
+                f"The {name} can't be split: it's one file by design"
+                + (", so move entries out of it instead." if name == CORE else ".")
+            )
         src = tx.topic(topic)
         wanted = {_topic_name(n): ids for n, ids in groups.items()}
         if len(wanted) != len(groups):
@@ -888,21 +943,26 @@ class MemoryStore:
             if n == ARCHIVE:
                 raise MemoryError_("'archive' is reserved for facts that ended. Pick another name.")
             if not _NAME.match(n):
-                raise MemoryError_(f"'{n}' isn't a topic name: use lowercase words, digits and hyphens, "
-                                   "like 'sleep' or 'home-office'.")
+                raise MemoryError_(
+                    f"'{n}' isn't a topic name: use lowercase words, digits and hyphens, like 'sleep' or 'home-office'."
+                )
             if n in existing and n != src.name:
                 raise MemoryError_(f"There's already a topic called '{n}'. Pick a new name.")
         topic_files = [n for n in existing if n != CORE]  # the topic list counts topics, not core or the archive
         after = len(topic_files) - (src.name not in wanted) + len([n for n in wanted if n != src.name])
         if after > MAX_INDEX_LINES:
-            raise MemoryError_(f"That would make {after} topics, and the topic list holds at most "
-                               f"{MAX_INDEX_LINES}. Merge or retire a topic first.")
+            raise MemoryError_(
+                f"That would make {after} topics, and the topic list holds at most "
+                f"{MAX_INDEX_LINES}. Merge or retire a topic first."
+            )
 
         abouts = {_topic_name(n): text for n, text in about.items()}
         blank = [n for n in wanted if not (abouts.get(n) or "").strip() and n != src.name]
         if blank:
-            raise MemoryError_("Give each new topic an 'about' line, such as 'plants, beds, tools; load for "
-                               f"planting or watering'. Missing: {', '.join(blank)}.")
+            raise MemoryError_(
+                "Give each new topic an 'about' line, such as 'plants, beds, tools; load for "
+                f"planting or watering'. Missing: {', '.join(blank)}."
+            )
         lines = {n: self._text(abouts[n], "about line") if (abouts.get(n) or "").strip() else src.about for n in wanted}
 
         placed: dict[str, str] = {}
@@ -919,12 +979,15 @@ class MemoryStore:
                 else:
                     placed[entry_id] = n
         loose = [r.entry.id for r in src.rows if r.parent is None and r.entry.id not in placed]
-        problems = ([f"placed more than once: {', '.join(sorted(set(twice)))}"] if twice else []) \
-            + ([f"not in {src.name}: {', '.join(strangers)}"] if strangers else []) \
+        problems = (
+            ([f"placed more than once: {', '.join(sorted(set(twice)))}"] if twice else [])
+            + ([f"not in {src.name}: {', '.join(strangers)}"] if strangers else [])
             + ([f"not placed: {', '.join(loose)}"] if loose else [])
+        )
         if problems:
-            raise MemoryError_("Every entry has to go to exactly one group (details follow their parent): "
-                               + "; ".join(problems) + ".")
+            raise MemoryError_(
+                "Every entry has to go to exactly one group (details follow their parent): " + "; ".join(problems) + "."
+            )
 
         home: dict[int, str] = {}  # row index -> group
         depth: dict[int, int] = {}
@@ -972,8 +1035,9 @@ class MemoryStore:
         """The write lock. A write started while this thread already holds it (from on_change) is an error, not a
         deadlock."""
         if getattr(self._busy, "on", False):
-            raise RuntimeError("A memory write can't start inside another one: on_change may read the store, "
-                               "but not write to it.")
+            raise RuntimeError(
+                "A memory write can't start inside another one: on_change may read the store, but not write to it."
+            )
         with self._locked():
             self._busy.on = True
             self._busy.sha = None
@@ -1051,8 +1115,11 @@ class MemoryStore:
             if isinstance(text, str) and self._derived(rel):
                 good.append((rel, text))
             else:
-                print(f"Memory: ignoring on_change file {rel!r}: it isn't text for a file made from memory inside "
-                      "the memory folder.", file=sys.stderr)
+                print(
+                    f"Memory: ignoring on_change file {rel!r}: it isn't text for a file made from memory inside "
+                    "the memory folder.",
+                    file=sys.stderr,
+                )
         return good
 
     def _check_derived(self, files: object) -> None:
@@ -1061,9 +1128,11 @@ class MemoryStore:
             raise MemoryError_("commit_files needs a dict of path to text, or a function that returns one.")
         for rel, text in files.items():
             if not self._derived(rel):
-                raise MemoryError_(f"'{rel}' can't be written through commit_files: it's for files made from memory, "
-                                   "like bundle.md, inside the memory folder, not for core, topics, the archive or "
-                                   "git's own files.")
+                raise MemoryError_(
+                    f"'{rel}' can't be written through commit_files: it's for files made from memory, "
+                    "like bundle.md, inside the memory folder, not for core, topics, the archive or "
+                    "git's own files."
+                )
             if not isinstance(text, str):
                 raise MemoryError_(f"'{rel}' needs text to write.")
 
@@ -1147,9 +1216,16 @@ class MemoryStore:
         return True
 
     def _git(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-        proc = subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", f"core.excludesFile={os.devnull}", *args],
-                              cwd=self.repo or self.root, env=_git_env(), stdin=subprocess.DEVNULL, capture_output=True,
-                              text=True, encoding="utf-8", timeout=_GIT_TIMEOUT)
+        proc = subprocess.run(
+            ["git", "-c", "commit.gpgsign=false", "-c", f"core.excludesFile={os.devnull}", *args],
+            cwd=self.repo or self.root,
+            env=_git_env(),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=_GIT_TIMEOUT,
+        )
         if check and proc.returncode != 0:
             raise RuntimeError(f"git {args[0]} failed in the memory folder: {(proc.stderr or proc.stdout).strip()}")
         return proc

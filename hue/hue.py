@@ -1,4 +1,5 @@
 """Philips Hue Bridge client (CLIP API v2) and the pure helpers the tools use."""
+
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -21,8 +22,7 @@ def normalize(name: str) -> str:
     return re.sub(r" lights$", "", words)
 
 
-def match(name: str, items: dict[str, str], kind: str,
-          labels: dict[str, str] | None = None) -> str:
+def match(name: str, items: dict[str, str], kind: str, labels: dict[str, str] | None = None) -> str:
     """The id in `items` (id → name) that `name` means: exact match first, then substring.
 
     `labels` (id → text) gives clearer names in errors, e.g. a scene with its room.
@@ -62,9 +62,17 @@ def _candidates(name: str, items: dict[str, str]) -> list[str]:
 # ── Colour ───────────────────────────────────────────────────────────────
 
 COLORS = {
-    "red": "ff0000", "orange": "ff8000", "yellow": "ffd200", "green": "00ff00",
-    "teal": "00c8a0", "cyan": "00ffff", "blue": "0000ff", "purple": "8000ff",
-    "pink": "ff60a0", "magenta": "ff00ff", "white": "ffffff",
+    "red": "ff0000",
+    "orange": "ff8000",
+    "yellow": "ffd200",
+    "green": "00ff00",
+    "teal": "00c8a0",
+    "cyan": "00ffff",
+    "blue": "0000ff",
+    "purple": "8000ff",
+    "pink": "ff60a0",
+    "magenta": "ff00ff",
+    "white": "ffffff",
 }
 TEMPS = {"warm": 2700, "neutral": 4000, "cool": 6500}
 
@@ -73,14 +81,13 @@ def color_to_xy(color: str) -> dict[str, float]:
     """A colour name or hex (#ff8800) → CIE 1931 xy, via sRGB → XYZ (D65)."""
     hexv = COLORS.get(normalize(color), color.strip().lstrip("#"))
     if not re.fullmatch(r"[0-9a-fA-F]{6}", hexv):
-        raise HueError(f"Unknown colour '{color}'. Use a hex code like #ff8800 "
-                       f"or one of: {', '.join(COLORS)}.")
+        raise HueError(f"Unknown colour '{color}'. Use a hex code like #ff8800 or one of: {', '.join(COLORS)}.")
 
     def linear(c: int) -> float:
         c /= 255
         return ((c + 0.055) / 1.055) ** 2.4 if c > 0.04045 else c / 12.92
 
-    r, g, b = (linear(int(hexv[i:i + 2], 16)) for i in (0, 2, 4))
+    r, g, b = (linear(int(hexv[i : i + 2], 16)) for i in (0, 2, 4))
     x = r * 0.4124 + g * 0.3576 + b * 0.1805
     y = r * 0.2126 + g * 0.7152 + b * 0.0722
     z = r * 0.0193 + g * 0.1192 + b * 0.9505
@@ -111,9 +118,14 @@ def clamp_mirek(mirek: int, light: dict) -> int:
 # ── Request bodies ───────────────────────────────────────────────────────
 
 
-def light_body(on: bool | None = None, brightness: int | None = None,
-               color_temp: str | None = None, color: str | None = None,
-               brightness_change: int | None = None, fade_seconds: float | None = None) -> dict:
+def light_body(
+    on: bool | None = None,
+    brightness: int | None = None,
+    color_temp: str | None = None,
+    color: str | None = None,
+    brightness_change: int | None = None,
+    fade_seconds: float | None = None,
+) -> dict:
     """The CLIP v2 PUT body for a light or grouped_light. Unset fields stay as they are."""
     if color and color_temp:
         raise HueError("Give a colour or a colour temperature, not both.")
@@ -128,8 +140,10 @@ def light_body(on: bool | None = None, brightness: int | None = None,
     if brightness is not None:
         body["dimming"] = {"brightness": float(brightness)}
     if brightness_change:
-        body["dimming_delta"] = {"action": "up" if brightness_change > 0 else "down",
-                                 "brightness_delta": float(abs(brightness_change))}
+        body["dimming_delta"] = {
+            "action": "up" if brightness_change > 0 else "down",
+            "brightness_delta": float(abs(brightness_change)),
+        }
     if color_temp:
         body["color_temperature"] = {"mirek": to_mirek(color_temp)}
     if color:
@@ -203,8 +217,7 @@ def build_home(resources: list[dict]) -> Home:
     groups = {}
     for kind in ("room", "zone"):
         for g in by[kind]:
-            grouped_light = next(
-                (s["rid"] for s in g.get("services", []) if s["rtype"] == "grouped_light"), None)
+            grouped_light = next((s["rid"] for s in g.get("services", []) if s["rtype"] == "grouped_light"), None)
             ids, devices = [], []
             for child in g.get("children", []):
                 if child["rtype"] == "light":
@@ -212,10 +225,16 @@ def build_home(resources: list[dict]) -> Home:
                 else:
                     devices.append(child["rid"])
                     ids += lights_of_device[child["rid"]]
-            groups[g["id"]] = Group(g["id"], g["metadata"]["name"], kind, grouped_light, ids,
-                                    g["metadata"].get("archetype", "other"), devices)
-    everything = next(
-        (g["id"] for g in by["grouped_light"] if g.get("owner", {}).get("rtype") == "bridge_home"), None)
+            groups[g["id"]] = Group(
+                g["id"],
+                g["metadata"]["name"],
+                kind,
+                grouped_light,
+                ids,
+                g["metadata"].get("archetype", "other"),
+                devices,
+            )
+    everything = next((g["id"] for g in by["grouped_light"] if g.get("owner", {}).get("rtype") == "bridge_home"), None)
     bridge_info = (by["bridge"] or [{}])[0]
     geo = (by["geolocation"] or [{}])[0]
     return Home(

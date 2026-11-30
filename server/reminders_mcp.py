@@ -6,6 +6,7 @@ so these are the same lists as on Nicholas's phone.
 Items are addressed by id (reminders-cli's externalId). Ids stay put when other
 items are added or completed; list positions don't.
 """
+
 import asyncio
 import json
 import re
@@ -26,12 +27,13 @@ async def run(*args: str) -> str:
     """Run `reminders <args>` and return stdout. Failures become ToolError."""
     try:
         proc = await asyncio.create_subprocess_exec(
-            REMINDERS, *args,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            REMINDERS,
+            *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
         )
     except FileNotFoundError:
-        raise ToolError(f"reminders-cli isn't installed on {HOST} "
-                        "(brew install keith/formulae/reminders-cli).")
+        raise ToolError(f"reminders-cli isn't installed on {HOST} (brew install keith/formulae/reminders-cli).")
     try:
         out, err = await asyncio.wait_for(proc.communicate(), TIMEOUT_S)
     except TimeoutError:
@@ -39,15 +41,16 @@ async def run(*args: str) -> str:
         raise ToolError("Reminders didn't answer in time.")
     out, err = out.decode().strip(), err.decode().strip()
     if "grant reminders access" in out + err:
-        raise ToolError(f"{HOST} doesn't have access to Reminders. On the Mac: "
-                        "System Settings → Privacy & Security → Reminders.")
+        raise ToolError(
+            f"{HOST} doesn't have access to Reminders. On the Mac: System Settings → Privacy & Security → Reminders."
+        )
     if proc.returncode:
         raise ToolError(err or out or f"reminders exited with {proc.returncode}")
     return out
 
 
 def _key(name: str) -> str:
-    """"The Groceries list" → "groceries"."""
+    """ "The Groceries list" → "groceries"."""
     words = re.sub(r"[^a-z0-9 ]+", "", name.lower()).split()
     words = [w for w in words if w not in ("the", "my", "list")]
     return "".join(words)
@@ -95,8 +98,9 @@ async def list_lists() -> str:
 
 
 @mcp.tool
-async def show(list: ListName,
-               include_completed: Annotated[bool, Field(description="Also show completed items")] = False) -> str:
+async def show(
+    list: ListName, include_completed: Annotated[bool, Field(description="Also show completed items")] = False
+) -> str:
     """The reminders on one list, with their ids."""
     name = await _list(list)
     args = ["show", "--format", "json"] + (["--include-completed"] if include_completed else [])
@@ -105,8 +109,10 @@ async def show(list: ListName,
 
 
 @mcp.tool
-async def due(date: Annotated[str, Field(description="'today', 'tomorrow', 'friday', '2026-10-01'...")] = "today",
-              include_overdue: Annotated[bool, Field(description="Also items due before that date")] = True) -> str:
+async def due(
+    date: Annotated[str, Field(description="'today', 'tomorrow', 'friday', '2026-10-01'...")] = "today",
+    include_overdue: Annotated[bool, Field(description="Also items due before that date")] = True,
+) -> str:
     """Reminders due on or by a date, across every list."""
     args = ["show-all", "--format", "json", f"--due-date={date}"] + (["--include-overdue"] if include_overdue else [])
     items = json.loads(await run(*args) or "[]")
@@ -114,10 +120,13 @@ async def due(date: Annotated[str, Field(description="'today', 'tomorrow', 'frid
 
 
 @mcp.tool
-async def add(list: ListName,
-              title: Annotated[str, Field(description="What to remember, e.g. 'oat milk'")],
-              notes: Annotated[str | None, Field(description="Extra detail")] = None,
-              due: Due = None, priority: Priority = None) -> str:
+async def add(
+    list: ListName,
+    title: Annotated[str, Field(description="What to remember, e.g. 'oat milk'")],
+    notes: Annotated[str | None, Field(description="Extra detail")] = None,
+    due: Due = None,
+    priority: Priority = None,
+) -> str:
     """Add a reminder to a list."""
     name = await _list(list)
     args = ["add", "--format", "json"]
@@ -144,11 +153,14 @@ async def uncomplete(list: ListName, id: ItemId) -> str:
 
 
 @mcp.tool
-async def edit(list: ListName, id: ItemId,
-               title: Annotated[str | None, Field(description="New text")] = None,
-               notes: Annotated[str | None, Field(description="New notes (replaces the old ones)")] = None,
-               due: Due = None,
-               clear_due: Annotated[bool, Field(description="Remove the due date")] = False) -> str:
+async def edit(
+    list: ListName,
+    id: ItemId,
+    title: Annotated[str | None, Field(description="New text")] = None,
+    notes: Annotated[str | None, Field(description="New notes (replaces the old ones)")] = None,
+    due: Due = None,
+    clear_due: Annotated[bool, Field(description="Remove the due date")] = False,
+) -> str:
     """Change a reminder's text, notes or due date."""
     if due and clear_due:
         raise ToolError("Give a new due date or clear it, not both.")

@@ -11,8 +11,15 @@ import reminders_mcp
 
 LISTS = "Kim's\nSoon\nWork"
 MILK = {"externalId": "A1", "title": "milk", "isCompleted": False, "priority": 0, "list": "Kim's"}
-EGGS = {"externalId": "B2", "title": "eggs", "isCompleted": False, "priority": 1, "list": "Kim's",
-        "notes": "the big carton", "dueDate": "2026-09-27T09:00:00-05:00"}
+EGGS = {
+    "externalId": "B2",
+    "title": "eggs",
+    "isCompleted": False,
+    "priority": 1,
+    "list": "Kim's",
+    "notes": "the big carton",
+    "dueDate": "2026-09-27T09:00:00-05:00",
+}
 
 
 class FakeCLI:
@@ -86,8 +93,17 @@ def test_add_plain(cli):
 
 def test_add_with_options(cli):
     call("add", list="Soon", title="-call mom", notes="about the trip", due="tomorrow 9am", priority="high")
-    assert cli.calls[-1] == ("add", "--format", "json", "--notes=about the trip", "--due-date=tomorrow 9am",
-                             "--priority=high", "--", "Soon", "-call mom")
+    assert cli.calls[-1] == (
+        "add",
+        "--format",
+        "json",
+        "--notes=about the trip",
+        "--due-date=tomorrow 9am",
+        "--priority=high",
+        "--",
+        "Soon",
+        "-call mom",
+    )
 
 
 def test_due(cli):

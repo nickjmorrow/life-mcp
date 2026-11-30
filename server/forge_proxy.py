@@ -5,6 +5,7 @@ copy kept on this Mac. Settings come from the environment, defaulting to folders
 FORGE_MCP_SCRIPT (forge_mcp.py from the Forge repo), FORGE_BIN (its `forge` command line) and FORGE_DB (the database).
 Importing this fails if the script or the command is missing, so server.py skips the group.
 """
+
 import os
 import sys
 from pathlib import Path
@@ -22,9 +23,20 @@ for needed in (SCRIPT, FORGE_BIN):
 
 # The script is standard library only, so the connector's own interpreter runs it (launchd's PATH has no python).
 mcp = create_proxy(
-    {"mcpServers": {"forge": {"command": sys.executable, "args": [str(SCRIPT)],
-                              "env": {"FORGE_DB": DB, "FORGE_BIN": str(FORGE_BIN), "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                                      "FORGE_AUTOSYNC": "0"}}}},   # this copy is the sync hub itself
+    {
+        "mcpServers": {
+            "forge": {
+                "command": sys.executable,
+                "args": [str(SCRIPT)],
+                "env": {
+                    "FORGE_DB": DB,
+                    "FORGE_BIN": str(FORGE_BIN),
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "FORGE_AUTOSYNC": "0",
+                },
+            }
+        }
+    },  # this copy is the sync hub itself
     # The script speaks the plain initialize-handshake protocol, like the Eight Sleep server.
     mode="legacy",
     name="Forge",

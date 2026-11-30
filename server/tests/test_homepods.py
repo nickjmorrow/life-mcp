@@ -46,6 +46,7 @@ def test_hanging_close_does_not_block(monkeypatch):
             class P:
                 device_state = type("S", (), {"name": "Idle"})()
                 title = artist = album = None
+
             return P()
 
         app = None
@@ -164,6 +165,7 @@ def test_address_taken_by_another_speaker_is_not_used(monkeypatch):
     import asyncio
     import time
     import homepods
+
     connected = []
 
     async def scan(loop, timeout=None, hosts=None):
@@ -210,6 +212,7 @@ def test_result_arrives_before_the_worker_finishes_cleaning_up():
                     await asyncio.sleep(0.05)
                 except asyncio.CancelledError:
                     pass  # ignores every cancel for 3 s
+
         asyncio.ensure_future(stubborn())
         return "ok"
 
@@ -227,6 +230,7 @@ def test_too_many_stuck_threads_restarts_the_service(monkeypatch):
     import time
     import pytest
     import homepods
+
     exits = []
 
     class Exited(Exception):
