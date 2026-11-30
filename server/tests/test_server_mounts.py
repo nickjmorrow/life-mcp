@@ -26,6 +26,7 @@ EXPECTED = {
     "cauldron": {"cauldron_shopping_list", "cauldron_shopping_add", "cauldron_shopping_set", "cauldron_shopping_remove",
                  "cauldron_recipe_list", "cauldron_recipe_get", "cauldron_recipe_save", "cauldron_recipe_append"},
     "forge": {"forge_list_exercises", "forge_put_routine", "forge_undo_claude"},
+    "ledger": {"ledger_summary", "ledger_issues", "ledger_issue", "ledger_create_issue", "ledger_edit_issue"},
     "music": {"music_play", "music_now_playing", "music_set_volume"},
     "music_library": {"music_recent", "music_taste", "music_status"},
     "tv": {"tv_status", "tv_open_app", "tv_remote"},
@@ -51,9 +52,9 @@ def test_every_group_has_expectations():
     assert {g.label for g in server.GROUPS} == set(EXPECTED)
 
 
-@pytest.mark.parametrize("g", [g for g in server.GROUPS if g.label not in ("eight_sleep", "forge")], ids=lambda g: g.label)
+@pytest.mark.parametrize("g", [g for g in server.GROUPS if g.label not in ("eight_sleep", "forge", "ledger")], ids=lambda g: g.label)
 def test_group_mounts_its_tools(g):
-    # (eight_sleep and forge proxy separately installed servers; their tests are skipped when those are missing.)
+    # (eight_sleep, forge and ledger proxy separately installed servers; their tests are skipped when those are missing.)
     if not ((g.path or HERE) / f"{g.module}.py").exists():
         pytest.skip(f"{g.module}.py isn't in this checkout")
     target = FastMCP("t")
