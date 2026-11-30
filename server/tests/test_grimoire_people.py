@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from fastmcp.exceptions import ToolError
 
-import grimoire_mcp
 import grimoire_people
 import people_data
 

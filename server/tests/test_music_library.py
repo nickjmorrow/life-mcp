@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import pytest
 
@@ -8,7 +8,7 @@ import music_library as ml
 from music_app import MusicError
 from test_music_app import fake_osascript
 
-NOW = datetime(2026, 10, 1, 16, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 1, 16, 0, tzinfo=UTC)
 
 
 def song(i, name, artist, plays=0, played=None, skips=0, skipped=None, favorite=False, genre="Pop", album="A"):

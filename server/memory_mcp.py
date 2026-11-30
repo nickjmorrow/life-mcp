@@ -14,7 +14,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Annotated, Any, Callable, Literal
+from typing import Annotated, Any, Literal
+from collections.abc import Callable
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError

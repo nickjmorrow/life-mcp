@@ -232,7 +232,7 @@ class HealthData:
         days, label = parse_period(period)
         end_d = dt.date.fromisoformat(end) if end else self.today
         start_d = end_d - dt.timedelta(days=days - 1)
-        before = f"the previous 4 {label}s" if label in PERIODS else f"the 4 periods before"
+        before = f"the previous 4 {label}s" if label in PERIODS else "the 4 periods before"
         lines, domain = [f"{label} {start_d}..{end_d} vs {before}"], None
         for row in SUMMARY:
             dom, label, metric, how, fmt = row[:5]
@@ -329,7 +329,7 @@ class HealthData:
             side = test(when)
             if side is not None:
                 (a if side else b).append(v)
-        prefix = f"the day after " if lag_days == 1 else (f"{lag_days} days after " if lag_days else "")
+        prefix = "the day after " if lag_days == 1 else (f"{lag_days} days after " if lag_days else "")
         if not a or not b:
             return f"Not enough data to compare {metric} by {split}: {len(a)} vs {len(b)} days."
         ma, mb = sum(a) / len(a), sum(b) / len(b)

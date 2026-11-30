@@ -28,7 +28,7 @@ SNAP_DIR = os.path.expanduser("~/Library/Application Support/life-mcp/people")
 HELPER = os.path.expanduser("~/.local/bin/people-snapshot")
 STALE_S = 2 * 3600
 REFRESH_WAIT_S = 20  # a phone request waits this long for a fresh copy, then uses the old one
-EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.timezone.utc)
+EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.UTC)
 CADENCE_DAYS = {"weekly": 7, "monthly": 30, "quarterly": 91, "yearly": 365}
 QUIET_MIN = 20  # "used to talk a lot": this many 1:1 messages in the last year
 QUIET_DAYS = 30  # ...and nothing for this long
@@ -447,7 +447,7 @@ class PeopleData:
                         f" usual {cad}{' (suggested)' if suggested else ''}",
                     )
                 )
-        lines = ["birthdays in the next %d days:" % days_ahead] + [t for _, t in sorted(bdays)] if bdays else []
+        lines = [f"birthdays in the next {days_ahead} days:"] + [t for _, t in sorted(bdays)] if bdays else []
         lines += (
             ["haven't talked in a while:"] + [t for _, t in sorted(due, reverse=True)[:10]]
             if due

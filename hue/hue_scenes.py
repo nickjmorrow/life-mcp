@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from hue import HueError, clamp_mirek, color_to_xy, match, match_all, normalize, to_mirek
-from hue_common import DESTROY, EFFECTS, WRITE, Effect, bridge, group_of, light_name, mcp
+from hue_common import DESTROY, EFFECTS, WRITE, bridge, group_of, light_name, mcp
 from typing import Literal
 
 SCENE_EFFECT_KEY = "effects_v2"  # confirmed on the real bridge (docs/bridge-formats.md)

@@ -4,11 +4,9 @@ import os
 import subprocess
 from types import SimpleNamespace
 
-import httpx
 import pytest
 from fastmcp import FastMCP
 
-import memory_mcp
 import private
 import smoke
 import usage_log
@@ -22,7 +20,7 @@ def test_checks_cover_every_group():
 
 
 def test_every_check_is_read_only():
-    for group, (tool, args) in smoke.CHECKS.items():
+    for tool, _args in smoke.CHECKS.values():
         assert not any(
             w in tool for w in ("add", "set", "delete", "create", "update", "play", "power", "note", "save")
         ), tool

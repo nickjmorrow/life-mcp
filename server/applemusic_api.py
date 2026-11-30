@@ -9,7 +9,7 @@ are files in ~/.config/life-mcp/ (600). Results come back as small flat dicts.
 import json
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 import httpx
@@ -46,7 +46,7 @@ def developer_token(team_id: str, key_id: str, key_pem: str, now: float | None =
 def save_user_token(token: str, path: Path = TOKEN_FILE) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp = path.with_suffix(".new")
-    tmp.write_text(json.dumps({"user_token": token, "saved": datetime.now(timezone.utc).isoformat()}))
+    tmp.write_text(json.dumps({"user_token": token, "saved": datetime.now(UTC).isoformat()}))
     tmp.chmod(0o600)
     tmp.replace(path)
 

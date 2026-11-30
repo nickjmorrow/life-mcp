@@ -19,7 +19,8 @@ def test_describe():
 
 
 def test_used_logs_once_per_half_hour(monkeypatch):
-    import json, usage_log
+    import json
+    import usage_log
 
     monkeypatch.setattr(skill_tools, "_logged", {})
     clock = iter([10_000.0, 10_000.0, 10_500.0, 12_000.0, 12_000.0])

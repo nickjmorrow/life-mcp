@@ -99,7 +99,7 @@ def _days_text(week_days: dict) -> str:
 
 def _is_skipped(a: dict) -> bool:
     """A skip comes back as skippedUntil (a future time) with skipNext reset to false."""
-    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     until = a.get("skippedUntil") or ""
     return bool(a.get("skipNext")) or (until[:4].isdigit() and until > now)
 

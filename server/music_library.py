@@ -9,7 +9,7 @@ folders, Music's own lists, or the "Claude Queue" that music_play refills.
 import json
 import os
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 from music_app import QUEUE, MusicError, run_jxa
@@ -252,7 +252,7 @@ def recent(
 ) -> list[dict]:
     """Songs by last played or last skipped, newest first."""
     field = {"played": "played", "skipped": "skipped"}[kind]
-    since = (now or datetime.now(timezone.utc)) - timedelta(days=days) if days else None
+    since = (now or datetime.now(UTC)) - timedelta(days=days) if days else None
     rows = [(parse_date(s[field]), s) for s in songs if s.get(field)]
     rows = [r for r in rows if not since or r[0] >= since]
     return [s for _, s in sorted(rows, key=lambda r: r[0], reverse=True)[:limit]]
@@ -263,7 +263,7 @@ def top(
 ) -> list[tuple[str, int, int]]:
     """(name, plays, songs) by all-time play count; with days, only songs played in that window."""
     if days:
-        since = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+        since = (now or datetime.now(UTC)) - timedelta(days=days)
         songs = [s for s in songs if s.get("played") and parse_date(s["played"]) >= since]
     if by == "song":
         rows = sorted(songs, key=lambda s: s["plays"] or 0, reverse=True)

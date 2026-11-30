@@ -4,7 +4,6 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-import fake_bridge
 import hue_common
 import hue_mcp
 from fake_bridge import FakeBridge

@@ -1,10 +1,9 @@
 """A tiny fake chat.db and AddressBook database with the real schemas' columns, and a fake person-page backend."""
 
 import datetime as dt
-import os
 import sqlite3
 
-EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.timezone.utc)
+EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.UTC)
 
 
 def ns(iso_local: str) -> int:
@@ -66,7 +65,7 @@ def contacts(path, people):
         z = None
         if bday:
             y, m, d = (1604, *map(int, bday[2:].split("-"))) if bday.startswith("--") else map(int, bday.split("-"))
-            z = (dt.datetime(y, m, d, 12, tzinfo=dt.timezone.utc) - EPOCH).total_seconds()
+            z = (dt.datetime(y, m, d, 12, tzinfo=dt.UTC) - EPOCH).total_seconds()
         pk = db.execute(
             "insert into ZABCDRECORD (ZFIRSTNAME, ZLASTNAME, ZNICKNAME, ZBIRTHDAY) values (?,?,?,?)",
             (first, last, nick, z),

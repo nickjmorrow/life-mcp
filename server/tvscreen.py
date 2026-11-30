@@ -25,7 +25,7 @@ async def _run(*args: str, timeout: float = TIMEOUT_S) -> tuple[int, str]:
     proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         raise ScreenError("The Apple TV didn't answer in time. Is it on and on the network?")
     return proc.returncode, out.decode(errors="replace")

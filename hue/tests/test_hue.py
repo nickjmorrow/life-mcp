@@ -114,7 +114,6 @@ import asyncio
 import httpx
 
 from fake_bridge import FakeBridge
-from hue import build_home
 
 
 def test_build_home_resolves_room_devices_and_zone_lights():

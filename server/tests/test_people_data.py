@@ -84,7 +84,7 @@ def test_decode_body_short_and_long():
 def test_birthday_parts():
     import people_fixtures as pf
 
-    z = (dt.datetime(1604, 12, 31, 12, tzinfo=dt.timezone.utc) - pf.EPOCH).total_seconds()
+    z = (dt.datetime(1604, 12, 31, 12, tzinfo=dt.UTC) - pf.EPOCH).total_seconds()
     assert pd.birthday_parts(z) == (12, 31, None)
 
 
@@ -240,7 +240,7 @@ def test_note_refuses_non_person_page(people, pages):
 
 
 def test_shared_first_name_is_not_guessed(tmp_path):
-    c = Chat(str(tmp_path / "chat.db"))
+    Chat(str(tmp_path / "chat.db"))
     contacts(
         str(tmp_path / "contacts-1.abcddb"),
         [("Mike", "Abell", None, None, ["3125550111"], []), ("Mike", "Brown", None, None, ["3125550112"], [])],
@@ -256,9 +256,6 @@ def test_partial_match_marked_as_guess(people):
 
 
 def test_my_group_posts_dont_count_as_talking_to_them(people):
-    import people_fixtures as pf
-
-    c = pf.Chat.__new__(pf.Chat)
     s = people.stats(run(people.resolve("alex")))
     assert s["last"].date() == dt.date(2026, 8, 30)
 

@@ -143,7 +143,7 @@ def test_weekly_trend_sums_workouts_and_day_bucket_respected(h):
 
 def test_period_in_weeks_and_months(h):
     assert h.summary("2 weeks", end=d(0)).startswith(f"last 14 days {d(13)}..{d(0)}")
-    assert h.summary("3 months", end=d(0)).startswith(f"last 90 days")
+    assert h.summary("3 months", end=d(0)).startswith("last 90 days")
     with pytest.raises(ToolError, match="period"):
         h.summary("0 days")
 

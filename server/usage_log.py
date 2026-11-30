@@ -16,7 +16,7 @@ PATH = Path.home() / "Library" / "Application Support" / "life-mcp" / "usage" / 
 
 
 def record(tool: str, skill: str | None = None, path: str | None = None) -> None:
-    entry = {"ts": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tool": tool}
+    entry = {"ts": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "tool": tool}
     if skill:
         entry["skill"] = skill
     if path:
@@ -26,7 +26,7 @@ def record(tool: str, skill: str | None = None, path: str | None = None) -> None
 
 def record_call(name: str) -> None:
     """One tool call: its name only (never the arguments)."""
-    _write({"ts": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tool": "call", "name": name})
+    _write({"ts": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "tool": "call", "name": name})
 
 
 def _write(entry: dict) -> None:

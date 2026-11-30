@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 import context
-import memory_store
 
 SERVER = Path(__file__).resolve().parent.parent  # server/: the command line is run from elsewhere, by this path
 RULES = "# Rules\n\n- [R1] Keep replies short.\n- [R2] Ask before deleting anything.\n"

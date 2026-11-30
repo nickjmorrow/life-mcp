@@ -22,7 +22,6 @@ import context
 import memory_mcp
 import memory_store
 import private
-import skills_mcp
 import usage_log
 
 NOW = "2026-10-05"

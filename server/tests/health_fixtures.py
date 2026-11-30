@@ -12,7 +12,7 @@ def t(iso_utc: str) -> float:
     """Apple-epoch seconds for a UTC time like '2026-09-01T14:00:00'."""
     import datetime as dt
 
-    return dt.datetime.fromisoformat(iso_utc).replace(tzinfo=dt.timezone.utc).timestamp() - EPOCH_2001
+    return dt.datetime.fromisoformat(iso_utc).replace(tzinfo=dt.UTC).timestamp() - EPOCH_2001
 
 
 def hae(*chunks, garbage=False) -> bytes:

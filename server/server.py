@@ -19,7 +19,8 @@ import sys
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from fastmcp import FastMCP
 from fastmcp.server.auth.providers.github import GitHubProvider

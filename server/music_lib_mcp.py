@@ -9,7 +9,7 @@ Claude can pass them on. If the API isn't set up or signed in, the library tools
 import asyncio
 import random
 import re
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -260,7 +260,7 @@ async def music_recent(
     rows = recent(await lib().songs(), kind, days, limit)
     field = "played" if kind == "played" else "skipped"
     return (
-        "\n".join(f"{_when(s[field])}: {_line(s, f'plays {s['plays']}, skips {s['skips']}')}" for s in rows)
+        "\n".join(f"{_when(s[field])}: {_line(s, 'plays {plays}, skips {skips}'.format_map(s))}" for s in rows)
         or f"Nothing {kind} {'in that window' if days else 'yet'}."
     )
 
@@ -725,7 +725,7 @@ async def music_status() -> str:
         )
         return "\n".join(lines)
     try:
-        age = f"{(datetime.now(timezone.utc) - datetime.fromisoformat(u['saved'])).days} days ago"
+        age = f"{(datetime.now(UTC) - datetime.fromisoformat(u['saved'])).days} days ago"
     except (KeyError, TypeError, ValueError):
         age = "at an unknown time"
     try:

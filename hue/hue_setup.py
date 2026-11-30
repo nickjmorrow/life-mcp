@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from hue import HueError, match, match_all
+from hue import HueError, match_all
 from hue_common import DESTROY, READ, WRITE, bridge, group_of, light_name, light_names, mcp
 from hue_scenes import find_scene
 

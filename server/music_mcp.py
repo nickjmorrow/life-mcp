@@ -8,9 +8,9 @@ from pydantic import Field
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
-from homepods import HomePodError, HomePods, kind_of
+from homepods import HomePods
 from music_app import MusicApp
-from rooms import Speaker, resolve, room_of, rooms
+from rooms import Speaker, resolve, room_of
 from host import NAME as HOST
 
 mcp = FastMCP("Music")

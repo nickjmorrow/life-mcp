@@ -3,8 +3,6 @@ for it (it records its argv and stdin and prints canned JSON); nothing here touc
 
 import asyncio
 import json
-import os
-import stat
 from pathlib import Path
 
 import pytest

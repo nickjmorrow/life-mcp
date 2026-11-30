@@ -2,7 +2,8 @@
 
 import asyncio
 import os
-from typing import Annotated, Callable, Literal
+from typing import Annotated, Literal
+from collections.abc import Callable
 
 from fastmcp import FastMCP
 from pydantic import Field

@@ -74,7 +74,7 @@ def test_list_apps(tv):
 
 
 def test_playback(tv):
-    for tool, action in (("tv_play", "play"), ("tv_pause", "pause"), ("tv_next", "next"), ("tv_previous", "previous")):
+    for tool, _action in (("tv_play", "play"), ("tv_pause", "pause"), ("tv_next", "next"), ("tv_previous", "previous")):
         call(tool)
     assert [c[1] for c in tv.calls] == ["play", "pause", "next", "previous"]
 

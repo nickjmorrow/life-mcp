@@ -24,7 +24,7 @@ import health_db as hdb
 import host
 
 TZ = ZoneInfo(host.TIMEZONE)
-APPLE_EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.timezone.utc)
+APPLE_EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.UTC)
 APPLE_BASE = os.path.expanduser("~/Library/Mobile Documents/iCloud~com~ifunography~HealthExport/Documents/AutoSync")
 SF_DATALESS = 0x40000000  # an iCloud placeholder whose contents aren't downloaded
 KG_METRICS = {"weight_body_mass", "lean_body_mass"}
