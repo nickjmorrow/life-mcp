@@ -120,7 +120,7 @@ PLAYLISTS = (
 SEARCH = (
     _PRELUDE
     + '''
-  const only = {album: "albums", artist: "artists", song: "songs"}[a.kind] || "all";
+  const only = {album: "albums", artist: "artists", song: "names"}[a.kind] || "all";
   const hits = M.search(M.libraryPlaylists[0], {for: a.query, only});
   return JSON.stringify(hits.slice(0, a.limit).map(t => ({name: t.name(), artist: t.artist(), album: t.album()})));
 }'''
@@ -138,7 +138,7 @@ PLAY = (
     return JSON.stringify("playlist " + t.name);
   }
   const lib = M.libraryPlaylists[0];
-  const only = {album: "albums", artist: "artists", song: "songs"}[t.kind];
+  const only = {album: "albums", artist: "artists", song: "names"}[t.kind];
   let tracks = t.kind === "ids"   // exact songs, in this order (persistent ids)
     ? t.ids.map(id => lib.tracks.whose({persistentID: id})()).filter(x => x.length).map(x => x[0])
     : M.search(lib, {for: t.name, only});

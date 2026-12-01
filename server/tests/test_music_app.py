@@ -120,3 +120,21 @@ def test_queue_playlist_is_guarded():
     assert "a.marker" in src and ".description()" in src and ".smart()" in src
     assert "q.tracks.delete()" in src and "slice(0, a.cap)" in src
     assert "forEach(x => x.delete())" not in src
+
+
+def test_search_filters_are_musics_enumerators():
+    # Music's search `only:` takes the eSrA enumerators; songs are "names". "songs" raised
+    # "Can't convert types" on the real app, so search and play by song both failed (seen 2026-12-01).
+    import re
+    import subprocess
+
+    sdef = subprocess.run(["sdef", "/System/Applications/Music.app"], capture_output=True, text=True).stdout
+    if not sdef:
+        pytest.skip("Music's scripting dictionary isn't available here")
+    block = re.search(r'<enumeration name="eSrA".*?</enumeration>', sdef, re.S).group(0)
+    allowed = set(re.findall(r'enumerator name="([^"]+)"', block))
+    for name in ("SEARCH", "PLAY"):
+        maps = re.findall(r"\{album: \"(\w+)\", artist: \"(\w+)\", song: \"(\w+)\"\}", getattr(music_app, name))
+        assert maps, name
+        for values in maps:
+            assert set(values) <= allowed, (name, sorted(set(values) - allowed))
