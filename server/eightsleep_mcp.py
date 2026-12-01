@@ -331,7 +331,7 @@ async def eight_sleep_skip_next_alarm(
 
 @mcp.tool(annotations=DESTROY)
 async def eight_sleep_delete_alarm(alarm: AlarmKey) -> str:
-    """Delete an alarm for good. Only after Nicholas has confirmed; to pause it, use set_alarm_enabled."""
+    """Delete an alarm for good. Only after the user has confirmed; to pause it, use set_alarm_enabled."""
     api().require_mutations()
     a = find_alarm(await _alarms(), alarm)
     await api().request("DELETE", "app", f"/v1/users/{{uid}}/alarms/{a['id']}")
@@ -466,7 +466,7 @@ async def eight_sleep_start_nap(
         bool | None, Field(description="Wake him with the Pod's alarm at the end; omit for his nap default")
     ] = None,
 ) -> str:
-    """Start a nap now: the bed goes to a nap temperature for a while, optionally with an alarm. Only if Nicholas asked."""
+    """Start a nap now: the bed goes to a nap temperature for a while, optionally with an alarm. Only if the user asked."""
     api().require_mutations()
     defaults = await api().request("GET", "app", NAP_PATH) or {}
     levels = dict(defaults.get("defaultLevels") or {"pod": -30})
@@ -544,7 +544,7 @@ async def eight_sleep_play_sound(
     track: Annotated[str, Field(description="Sound name or id, e.g. 'pink noise', 'rain'")],
     volume: Annotated[int | None, Field(ge=0, le=100)] = None,
 ) -> str:
-    """Play a sound on the Pod's speaker until stopped. Only if Nicholas asked."""
+    """Play a sound on the Pod's speaker until stopped. Only if the user asked."""
     api().require_mutations()
     if await api().request("GET", "app", f"{AUDIO_PATH}/player", allow_404=True) is None:
         raise EightSleepError(NO_SPEAKER)  # tracks list fine without a speaker; playing doesn't
@@ -663,7 +663,7 @@ async def eight_sleep_pod_status() -> str:
 
 @mcp.tool(annotations=WRITE)
 async def eight_sleep_prime() -> str:
-    """Start priming the Pod (refills its water lines; noisy, takes a while). Only after Nicholas has confirmed."""
+    """Start priming the Pod (refills its water lines; noisy, takes a while). Only after the user has confirmed."""
     api().require_mutations()
     device, uid = await _device(), await api().user_id()
     try:

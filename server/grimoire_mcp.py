@@ -1,4 +1,4 @@
-"""MCP tools for Grimoire, Nicholas's notes app (journals, pages, blocks, flashcards), through its `grim` command-line tool.
+"""MCP tools for Grimoire, the user's notes app (journals, pages, blocks, flashcards), through its `grim` command-line tool.
 
 server.py mounts this server (namespace "grimoire"), so the tools are grimoire_get_page, grimoire_append and so on.
 They work on the hub graph on the server Mac; the app on his Mac and phone syncs with it, so what Claude writes here shows up
@@ -30,7 +30,7 @@ TIMEOUT_S = 60
 MARKER = "\u0001"  # grim strips this; it keeps text that starts with "-" from being read as an option
 
 INSTRUCTIONS = (
-    " The grimoire_* tools are Nicholas's notes in Grimoire (journals, pages, flashcards). Read with grimoire_get_page /"
+    " The grimoire_* tools are the user's notes in Grimoire (journals, pages, flashcards). Read with grimoire_get_page /"
     " grimoire_search; add with grimoire_append (a bullet outline; 'today' is today's journal). Never change a journal's"
     " existing blocks: add new ones. Everything Claude writes can be undone with grimoire_undo_claude."
 )
@@ -79,7 +79,7 @@ async def refuse_journal_block(block_id: str) -> None:
     rows = json.loads(out)
     if rows and rows[0].get("kind") == "journal":
         raise ToolError(
-            "That block is on a journal page. Nicholas's journal entries stay as he wrote them: add a new block "
+            "That block is on a journal page. The user's journal entries stay as he wrote them: add a new block "
             "with grimoire_append instead."
         )
 
@@ -91,7 +91,7 @@ async def refuse_journal_page(title: str) -> None:
     looks_like_journal = safe in ("today", "yesterday") or re.fullmatch(r"\d{4}-\d{2}-\d{2}", safe)
     if looks_like_journal or any(r.get("kind") == "journal" for r in json.loads(out)):
         raise ToolError(
-            "That's a journal page. Nicholas's journal entries stay as he wrote them, so Claude doesn't delete them."
+            "That's a journal page. The user's journal entries stay as he wrote them, so Claude doesn't delete them."
         )
 
 
@@ -265,7 +265,7 @@ async def delete_block(block_id: str) -> str:
 @mcp.tool(annotations=DESTROY)
 async def delete_page(title: str) -> str:
     """Delete a page and all its blocks (undoable with grimoire_undo_claude). A page other pages link to is emptied instead,
-    and the links stay. Refused on journal pages. Ask Nicholas first."""
+    and the links stay. Refused on journal pages. Ask the user first."""
     await refuse_journal_page(title)
     return await run("delete-page", text_arg(title))
 

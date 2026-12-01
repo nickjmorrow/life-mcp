@@ -155,7 +155,7 @@ GROUPS: tuple[Group, ...] = (
         " alarms, and set_sleep_levels / shift_levels for temperature.",
     ),
     Group(
-        "reminders", "reminders_mcp", "reminders", instructions=" The reminders_* tools are Nicholas's Apple Reminders."
+        "reminders", "reminders_mcp", "reminders", instructions=" The reminders_* tools are the user's Apple Reminders."
     ),
     Group(
         "hevy",

@@ -1,7 +1,7 @@
 """MCP tools for Apple Reminders on the server Mac, through reminders-cli (EventKit).
 
 server.py mounts this server (namespace "reminders"). Reminders sync over iCloud,
-so these are the same lists as on Nicholas's phone.
+so these are the same lists as on the user's phone.
 
 Items are addressed by id (reminders-cli's externalId). Ids stay put when other
 items are added or completed; list positions don't.
@@ -93,7 +93,7 @@ Priority = Annotated[Literal["none", "low", "medium", "high"] | None, Field(desc
 
 @mcp.tool
 async def list_lists() -> str:
-    """All of Nicholas's Reminders lists."""
+    """All of the user's Reminders lists."""
     return await run("show-lists")
 
 
@@ -178,7 +178,7 @@ async def edit(
 
 @mcp.tool
 async def delete(list: ListName, id: ItemId) -> str:
-    """Delete a reminder for good. Only after Nicholas has confirmed; to tick something off, use complete."""
+    """Delete a reminder for good. Only after the user has confirmed; to tick something off, use complete."""
     return await run("delete", "--", await _list(list), id)
 
 

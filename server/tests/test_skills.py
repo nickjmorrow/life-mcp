@@ -126,7 +126,7 @@ def test_prompts_one_per_skill(root):
 
     names, text = run(go())
     assert names == {"research", "buddy"}
-    assert "Do the thing." in text and "Nicholas's request: heat pumps" in text
+    assert "Do the thing." in text and "The user's request: heat pumps" in text
 
 
 def test_skills_mount_puts_index_first():
@@ -136,7 +136,7 @@ def test_skills_mount_puts_index_first():
     assert server.mount(server.group("skills"), target)
     names = {t.name for t in run(target.list_tools())}
     assert {"skill_load", "skill_file", "skill_list"} <= names
-    assert target.instructions.startswith("Nicholas's own skills live in his private agent harness")
+    assert target.instructions.startswith("The user's own skills live in his private agent harness")
     assert target.instructions.endswith("base")
 
 

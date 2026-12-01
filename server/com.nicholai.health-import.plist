@@ -3,10 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.nicholai.health-import</string>
-  <key>ProgramArguments</key><array><string>/Users/you/Projects/life-mcp/server/health-import.sh</string></array>
+  <!-- launchd doesn't expand ~ or $HOME, so a shell does, and this file names no home folder. -->
+  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>-c</string><string>exec "$HOME/Projects/life-mcp/server/health-import.sh" &gt;&gt; "$HOME/Library/Logs/health-import.log" 2&gt;&amp;1</string></array>
   <key>StartInterval</key><integer>3600</integer>
   <key>RunAtLoad</key><true/>
-  <key>StandardOutPath</key><string>/Users/you/Library/Logs/health-import.log</string>
-  <key>StandardErrorPath</key><string>/Users/you/Library/Logs/health-import.log</string>
 </dict>
 </plist>

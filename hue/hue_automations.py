@@ -372,7 +372,7 @@ async def update_automation(
 
 @mcp.tool(annotations=DESTROY)
 async def delete_automation(name: AutoName) -> str:
-    """Delete an automation for good. Only after Nicholas has confirmed; to pause it, use set_automation_enabled."""
+    """Delete an automation for good. Only after the user has confirmed; to pause it, use set_automation_enabled."""
     home = await bridge().home()
     auto_id = _find(home, name)
     await bridge().delete("behavior_instance", auto_id)

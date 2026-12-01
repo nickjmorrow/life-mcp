@@ -207,7 +207,7 @@ def test_private_check_skips_a_record_from_a_connector_that_stopped(no_server, c
 
 
 def test_expect_connector_fails_when_no_connector_runs(no_server, clean_copy, capsys):
-    """Edgar's deploy passes --expect-connector: a crashed connector there must not pass as "no connector here"."""
+    """Server's deploy passes --expect-connector: a crashed connector there must not pass as "no connector here"."""
     clean_copy.record.unlink()
     assert smoke.main(["--expect-connector", "private"]) == 1
     out = capsys.readouterr().out

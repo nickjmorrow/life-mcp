@@ -199,7 +199,7 @@ async def all_off() -> str:
 
 @mcp.tool(annotations=WRITE)
 async def identify_light(name: Annotated[str, Field(description="Light name")]) -> str:
-    """Make a light 'breathe' (pulse) so Nicholas can see which bulb it is."""
+    """Make a light 'breathe' (pulse) so the user can see which bulb it is."""
     home = await bridge().home()
     label, ids = targets(home, name)
     return f"{label} is breathing so you can spot it" + await put_lights(home, ids, {"alert": {"action": "breathe"}})

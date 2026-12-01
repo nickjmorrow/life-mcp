@@ -216,7 +216,7 @@ def _scenes_gone(home, group) -> str:
 @mcp.tool(annotations=DESTROY)
 async def delete_zone(name: Annotated[str, Field(description="Zone name")]) -> str:
     """Delete a zone (its lights stay in their rooms); the zone's scenes are deleted too.
-    Only after Nicholas has confirmed."""
+    Only after the user has confirmed."""
     home = await bridge().home()
     zone = group_of(home, name)
     if zone.kind != "zone":
@@ -258,7 +258,7 @@ async def create_room(
 @mcp.tool(annotations=DESTROY)
 async def delete_room(name: Annotated[str, Field(description="Room name")]) -> str:
     """Delete a room; its lights are left without a room and its scenes are deleted too.
-    Only after Nicholas has confirmed."""
+    Only after the user has confirmed."""
     home = await bridge().home()
     room = group_of(home, name)
     if room.kind != "room":

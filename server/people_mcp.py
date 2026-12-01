@@ -1,4 +1,4 @@
-"""The people_* connector tools: who's who in Nicholas's life and keeping in touch (people_data.py)."""
+"""The people_* connector tools: who's who in the user's life and keeping in touch (people_data.py)."""
 
 from typing import Annotated
 
@@ -9,7 +9,7 @@ import grimoire_people
 import people_data
 
 INSTRUCTIONS = (
-    " The people_* tools know the people in Nicholas's life: people_find (who someone is, birthday,"
+    " The people_* tools know the people in the user's life: people_find (who someone is, birthday,"
     " last talked), people_messages (his iMessages with someone, or a search across everyone),"
     " people_catch_up (prep before seeing someone), people_keep_in_touch (who's overdue, upcoming"
     " birthdays), people_note (save a fact about someone to their person page in his notes: use this, not"
@@ -39,7 +39,7 @@ def build() -> FastMCP:
         until: Annotated[str | None, Field(description="YYYY-MM-DD")] = None,
         limit: Annotated[int, Field(ge=1, le=500)] = 50,
     ) -> str:
-        """Nicholas's iMessages/SMS: a conversation with someone, or a search across everyone. Newest last."""
+        """The user's iMessages/SMS: a conversation with someone, or a search across everyone. Newest last."""
         d = data()
         p = await d.resolve(person) if person else None
         lines = await d.messages(p, search, since, until, limit)
@@ -57,7 +57,7 @@ def build() -> FastMCP:
     async def people_keep_in_touch(
         days_ahead: Annotated[int, Field(ge=1, le=60, description="Birthday window")] = 14,
     ) -> str:
-        """Who Nicholas is overdue to reach out to (by each person's keep-in-touch cadence) and upcoming birthdays."""
+        """Who the user is overdue to reach out to (by each person's keep-in-touch cadence) and upcoming birthdays."""
         return await data().keep_in_touch(days_ahead)
 
     @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False})

@@ -1,4 +1,4 @@
-"""The health_* connector tools: Nicholas's Apple Health, Hevy and Eight Sleep data in one place.
+"""The health_* connector tools: the user's Apple Health, Hevy and Eight Sleep data in one place.
 
 Reads the health database (health_db.DB_PATH, filled hourly by health_import.py) through a read-only
 connection. HealthData holds the logic; build() wraps it as FastMCP tools.
@@ -112,7 +112,7 @@ def parse_period(period: str) -> tuple[int, str]:
 
 
 INSTRUCTIONS = (
-    " The health_* tools answer questions about Nicholas's health data across Apple Health, Hevy and"
+    " The health_* tools answer questions about the user's health data across Apple Health, Hevy and"
     " Eight Sleep (sleep, workouts, steps, heart, weight): health_summary for 'how am I doing',"
     " health_compare for patterns ('do I sleep worse after gym days' = sleep score, split workout,"
     " lag_days 1), health_trend for one metric over time. The eight_sleep_* tools stay for controlling"
@@ -394,7 +394,7 @@ def build(db_path: str = hdb.DB_PATH) -> FastMCP:
         period: Annotated[str, Field(description="week, month, or 'N days'")] = "week",
         end: Annotated[str | None, Field(description="YYYY-MM-DD; default today")] = None,
     ) -> str:
-        """How Nicholas is doing: sleep, training, activity, heart and body for a period vs his usual."""
+        """How the user is doing: sleep, training, activity, heart and body for a period vs his usual."""
         return data().summary(period, end)
 
     @mcp.tool(annotations=READ)

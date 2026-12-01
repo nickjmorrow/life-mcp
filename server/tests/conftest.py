@@ -1,6 +1,6 @@
 import os
 
-# Tests never read Nicholas's private settings and always use one fixed time zone, so they behave the same
+# Tests never read the user's private settings and always use one fixed time zone, so they behave the same
 # on any machine. Set before any module under test is imported (they read these at import time).
 os.environ["LIFE_MCP_PRIVATE"] = os.path.join(os.path.dirname(__file__), "no-private-repo")
 os.environ["TZ"] = "America/Chicago"

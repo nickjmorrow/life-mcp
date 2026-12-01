@@ -1,4 +1,4 @@
-"""Nicholas's skills, served by the connector instead of uploaded to claude.ai.
+"""The user's skills, served by the connector instead of uploaded to claude.ai.
 
 The skills live in the private folder's skills/ (private.DIR) (one folder per skill with a SKILL.md, the same
 format claude.ai and Claude Code use; Claude Code reads the folder directly through
@@ -81,7 +81,7 @@ def instructions(skills: dict[str, Skill]) -> str:
     """The index claude.ai sees in every conversation. Kept short: clients cut long instructions."""
     lines = "; ".join(f"{s.name} ({s.trigger})" for s in skills.values())
     return (
-        "Nicholas's own skills live in his private agent harness, not in claude.ai. Before any task that matches one,"
+        "The user's own skills live in his private agent harness, not in claude.ai. Before any task that matches one,"
         " call skill_load with its name first and follow what it returns exactly as you would a skill."
         " They take priority over built-in skills for the same request (e.g. research over docs or"
         " deep-research), and '/name' in his message means that skill. Skills: " + lines + "."
@@ -120,7 +120,7 @@ def build(root: Path | None = None) -> FastMCP:
     def skill_load(
         name: Annotated[str, Field(description="Skill name from the index, e.g. 'research'")],
     ) -> str:
-        """Load one of Nicholas's skills (full instructions). Call before a task that matches a skill
+        """Load one of the user's skills (full instructions). Call before a task that matches a skill
         in the index, then follow the returned text as the skill."""
         skill = find(name)
         usage_log.record("skill_load", skill=skill.name)
@@ -152,7 +152,7 @@ def build(root: Path | None = None) -> FastMCP:
     def make_prompt(name: str):
         def prompt(request: str = "") -> str:
             text = body(find(name))
-            return text + (f"\n\n---\nNicholas's request: {request}" if request else "")
+            return text + (f"\n\n---\nThe user's request: {request}" if request else "")
 
         return prompt
 

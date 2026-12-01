@@ -115,7 +115,7 @@ async def tv_type(
     ] = "replace",
 ) -> str:
     """Type into the text field selected on the Apple TV (a search box, a server address). Select the field
-    with tv_remote first. Never type passwords: ask Nicholas to type those himself."""
+    with tv_remote first. Never type passwords: ask the user to type those himself."""
     now = await tv().type_text(text, mode)
     return "Cleared the field" if mode == "clear" else f"Typed. The field now says: {now}"
 

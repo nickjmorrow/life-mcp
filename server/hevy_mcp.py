@@ -47,7 +47,7 @@ async def request(
         )
     if r.status_code == 401:
         raise ToolError(
-            "Hevy rejected the API key (401): it was probably revoked; Nicholas makes a new one "
+            "Hevy rejected the API key (401): it was probably revoked; the user makes a new one "
             "at hevy.com → Settings → Developer and updates HEVY_API_KEY on the server."
         )
     if r.status_code >= 400:
@@ -58,7 +58,7 @@ async def request(
     )
 
 
-API_DOC = "Call Hevy's REST API as Nicholas (the server adds his API key). Returns the JSON response."
+API_DOC = "Call Hevy's REST API as the user (the server adds his API key). Returns the JSON response."
 
 
 @mcp.tool(

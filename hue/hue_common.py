@@ -14,9 +14,9 @@ LIGHT_GAP_S = 0.1  # the bridge takes about 10 light commands a second
 
 mcp = FastMCP(
     "Hue",
-    instructions="Controls the Philips Hue lights in Nicholas's home. "
+    instructions="Controls the Philips Hue lights in the user's home. "
     "If you don't know the room, light or scene names, call hue_list_home first. "
-    "Tools that delete say so: confirm with Nicholas before calling them.",
+    "Tools that delete say so: confirm with the user before calling them.",
 )
 
 _bridge: Bridge | None = None

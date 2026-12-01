@@ -1,6 +1,6 @@
 # life-mcp
 
-The Life connector: one remote MCP server that connects an agent (claude.ai, Claude Code, anything that speaks MCP) to the software in Nicholas's life — Grimoire, Apple Health and Hevy, Eight Sleep, Contacts and Messages, Reminders, Music and the HomePods, the Apple TV, Apple Home and Hue. This file covers the code; how his agent uses it lives in his private agent harness.
+The Life connector: one remote MCP server that connects an agent (claude.ai, Claude Code, anything that speaks MCP) to the software in the user's life — Grimoire, Apple Health and Hevy, Eight Sleep, Contacts and Messages, Reminders, Music and the HomePods, the Apple TV, Apple Home and Hue. This file covers the code; how his agent uses it lives in his private agent harness.
 
 **This repo is public.** Nothing personal goes in it: no other people's names or details, health facts, addresses, hostnames, IP addresses, account or device IDs, plans or history. Personal settings come from the private folder (below), secrets from the environment. Tests use made-up people and places and documentation IPs (192.0.2.x).
 
@@ -24,7 +24,7 @@ other agents ───────────┘   (HTTPS, GitHub      (FastMCP
 - **`home-app/`** — Life Home, a signed Mac Catalyst helper with the HomeKit entitlement (HomeKit has no API for command-line tools). It serves a loopback API on 127.0.0.1:8767 that refuses web pages (Host must be local, no Origin) and any request without the shared secret: the connector makes `~/.config/life-mcp/home-token` (600) and sends it as `X-Life-Home-Token`; the sandboxed app reads that one file through a read-only sandbox exception (see `home-app/FINDINGS.md`).
 - **Settings and skills** come from a private folder outside this repo (`server/private.py`; `LIFE_MCP_PRIVATE`): its `config.toml` (Apple TV address, time zone, health database path) and its `skills/`. Personal routing (which app answers which kind of request) belongs in his skills there, not in the connector's instructions, which stay generic and factual. Without it the code runs with neutral defaults. Secrets come from the environment. Skill text, and the skill index that `memory_recall` returns, are read from disk on every call, so an edit is live at once; only what's built when the service starts needs a restart: the per-skill MCP prompts, the instructions text sent to clients that read it, and the descriptions of tools that carry a skill (`skill_tools.py`).
 
-- **`server/grimoire_mcp.py`** — the `grimoire_*` tools: Nicholas's notes in Grimoire through the `grim` CLI on the hub graph (`GRIMOIRE_GRAPH`, default `~/Grimoire-hub`). Edits, moves and deletes are refused on journal blocks. **`server/grimoire_people.py`** — person pages in Grimoire for `people_data`.
+- **`server/grimoire_mcp.py`** — the `grimoire_*` tools: the user's notes in Grimoire through the `grim` CLI on the hub graph (`GRIMOIRE_GRAPH`, default `~/Grimoire-hub`). Edits, moves and deletes are refused on journal blocks. **`server/grimoire_people.py`** — person pages in Grimoire for `people_data`.
 
 ## Memory, CONTEXT.md and changes
 

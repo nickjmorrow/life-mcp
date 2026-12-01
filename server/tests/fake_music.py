@@ -2,7 +2,7 @@
 
 from homepods import HomePodError
 
-DEVICES = [  # what Music lists on TestMac (2026-09-27, after a manual AirPlay to Office)
+DEVICES = [  # what Music lists on TestMac
     {
         "id": "33",
         "name": "TestMac",

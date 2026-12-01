@@ -233,9 +233,9 @@ def test_catalog_works_before_sign_in(tmp_path, key):
 
 
 def test_401_names_this_mac(tmp_path, key, monkeypatch):
-    monkeypatch.setattr(am, "HOST", "Edgar")
+    monkeypatch.setattr(am, "HOST", "Server")
     c = client(tmp_path, key, lambda r: httpx.Response(401))
-    with pytest.raises(AppleMusicError, match="rejected Edgar's developer token"):
+    with pytest.raises(AppleMusicError, match="rejected Server's developer token"):
         asyncio.run(c.request("GET", "/v1/catalog/us/search"))
 
 
@@ -250,10 +250,10 @@ def test_sign_in_port_default_and_override(monkeypatch):
 
 
 def test_not_signed_in_names_this_mac(tmp_path, key, monkeypatch):
-    monkeypatch.setattr(am, "HOST", "Edgar")
+    monkeypatch.setattr(am, "HOST", "Server")
     c = client(tmp_path, key, lambda r: httpx.Response(200, json={}), signed_in=False)
-    with pytest.raises(AppleMusicError, match="Not signed in to Apple Music on Edgar"):
+    with pytest.raises(AppleMusicError, match="Not signed in to Apple Music on Server"):
         asyncio.run(c.recommendations())
     c = client(tmp_path, key, lambda r: httpx.Response(403, json={"errors": []}))
-    with pytest.raises(AppleMusicError, match="sign-in on Edgar may have expired"):
+    with pytest.raises(AppleMusicError, match="sign-in on Server may have expired"):
         asyncio.run(c.request("GET", "/v1/me/storefront"))

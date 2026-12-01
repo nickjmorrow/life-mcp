@@ -282,9 +282,9 @@ def test_add_catalog_not_synced_says_so(fakes):
 
 def test_status_says_which_mac_needs_the_token(fakes, monkeypatch):
     fakes[1].signed_in = False
-    monkeypatch.setattr(music_lib_mcp, "HOST", "Edgar")
+    monkeypatch.setattr(music_lib_mcp, "HOST", "Server")
     out = call("music_status")
-    assert "not signed in on Edgar" in out and "secrets.py push-file" in out
+    assert "not signed in on Server" in out and "secrets.py push-file" in out
 
 
 def test_versions_in_brackets_are_not_mixed_up(fakes):

@@ -1,4 +1,4 @@
-"""People: who's who and how Nicholas keeps in touch, from Messages, Contacts and Grimoire.
+"""People: who's who and how the user keeps in touch, from Messages, Contacts and Grimoire.
 
 Messages and Contacts are read from private copies made hourly by ~/.local/bin/people-snapshot
 (the only thing with Full Disk Access) in ~/Library/Application Support/life-mcp/people. Person

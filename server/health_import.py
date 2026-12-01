@@ -1,4 +1,4 @@
-"""Import Nicholas's health data into the health database (health_db.DB_PATH).
+"""Import the user's health data into the health database (health_db.DB_PATH).
 
 Sources, each independent (one failing doesn't stop the others):
 - Apple Health: Health Auto Export's iCloud sync folder. Each .hae file is concatenated

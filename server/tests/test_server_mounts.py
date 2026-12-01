@@ -101,7 +101,7 @@ def test_instructions_are_added_in_order_and_skills_go_first():
     target = FastMCP("t", instructions="base.")
     server.mount_all(target, (server.group("memory"), server.group("people"), server.group("skills")))
     text = target.instructions
-    assert text.startswith("Nicholas's own skills live in his private agent harness")
+    assert text.startswith("The user's own skills live in his private agent harness")
     assert text.index("base.") < text.index("memory_recall") < text.index("The people_* tools")
 
 

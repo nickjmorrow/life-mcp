@@ -209,7 +209,7 @@ async def update_scene(
 
 @mcp.tool(annotations=DESTROY)
 async def delete_scene(name: SceneName, room: Room = None) -> str:
-    """Delete a scene for good. Only after Nicholas has confirmed."""
+    """Delete a scene for good. Only after the user has confirmed."""
     home = await bridge().home()
     scene_id = find_scene(home, name, room)
     scene = home.scenes[scene_id]

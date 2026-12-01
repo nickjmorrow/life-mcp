@@ -4,7 +4,7 @@ memory_store.py holds the files and every rule about them (ids, review dates, ne
 commit per change). This module is what sits on top: the three tools, and the guard in front of the store, which every
 text entering memory passes.
 
-Reads come from the clean copy of the repo's main branch (private.DIR), so what Claude knows is what Nicholas merged.
+Reads come from the clean copy of the repo's main branch (private.DIR), so what Claude knows is what the user merged.
 Writes go to the working copy on dev (WORKING_COPY/memory), one commit each, then a background push; a saved fact
 reaches other chats once he merges the open changes. A recall with no topic returns CONTEXT.md (context.py).
 """
@@ -83,7 +83,7 @@ def _names_a_tool(text: str) -> bool:
 
 
 def check_safe(text: str) -> None:
-    """Refuse memory text that reads like instructions to Claude rather than a fact about Nicholas.
+    """Refuse memory text that reads like instructions to Claude rather than a fact about the user.
     Async callers await tool_names() first, so every tool the server exposes is known."""
     for test, why in (
         (_names_a_tool, "names a connector tool"),
@@ -93,7 +93,7 @@ def check_safe(text: str) -> None:
         if test(text):
             raise ToolError(
                 f"Not saved: the text {why}. Memory and person notes hold facts and preferences in plain words, "
-                "not commands for Claude; if Nicholas really wants this, he can add it himself."
+                "not commands for Claude; if the user really wants this, he can add it himself."
             )
 
 
@@ -129,7 +129,7 @@ def memory_guard(text: str) -> None:
 # Where memory lives: a folder inside the harness working copy (on dev), written under the repo's shared lock and pushed
 # soon after each commit. Reads come from the clean copy of main (private.DIR).
 _DEFAULT_WORKING_COPY = "~/Projects/personal-agent-harness"
-MERGE_NOTE = " It reaches other chats once Nicholas merges the open changes."
+MERGE_NOTE = " It reaches other chats once the user merges the open changes."
 
 
 def _setting(key: str, default: str = "") -> str:
@@ -185,7 +185,7 @@ def write_store() -> MemoryStore:
 Source = Literal["phone", "web", "claude code", "other"]
 
 INSTRUCTIONS = (
-    "Nicholas's shared memory is the same for every Claude (phone, web, Claude Code). At the start of any conversation"
+    "The user's shared memory is the same for every Claude (phone, web, Claude Code). At the start of any conversation"
     " about his life, plans, preferences or setup, call memory_recall once. When you learn something lasting (a fact"
     " about him, a preference, a decision and its reason, a project change; facts about a person go to people_note),"
     " call memory_save (pick a topic) and end your reply with its one line. Don't save one-off details, anything"
@@ -257,7 +257,7 @@ def build() -> FastMCP:
             ),
         ] = None,
     ) -> str:
-        """Read Nicholas's shared memory: with no topic, his rules, core facts and the list of topics; with a topic,
+        """Read the user's shared memory: with no topic, his rules, core facts and the list of topics; with a topic,
         what's saved there. Call once at the start of a conversation about his life, plans, preferences or setup."""
         usage_log.record("memory_recall")
         return await _run(_recall, read_store(), (topic or "").strip() or None)
@@ -298,7 +298,7 @@ def build() -> FastMCP:
         remove: Annotated[
             bool,
             Field(
-                description="Delete the entry (and anything nested under it). Only when Nicholas asks you to forget it, or a correction makes it wrong."
+                description="Delete the entry (and anything nested under it). Only when the user asks you to forget it, or a correction makes it wrong."
             ),
         ] = False,
     ) -> str:
