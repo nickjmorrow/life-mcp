@@ -1,2 +1,2 @@
 # Formatting-only commits for git blame to skip (git config blame.ignoreRevsFile .git-blame-ignore-revs)
-f29c6e1538b2a005dca490c311fb31f86b3844b0 # Format the Python with ruff format
+d7902fe98048d22a1dff22de6983b6759300530b # Format the Python with ruff format
