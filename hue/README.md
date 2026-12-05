@@ -15,7 +15,8 @@ Tools (28), all `hue_*` on the Life connector:
   brightness, white temperature, colour, effects, gradients, fades), `all_off`,
   `identify_light`, `timed_effect` (sunrise/sunset), `signal`, `set_power_on`.
 - **Scenes** (`hue_scenes.py`): `activate_scene` (dynamic, brightness, fade),
-  `create_scene`, `update_scene`, `delete_scene`.
+  `create_scene`, `update_scene` (a gradient light keeps its gradient, saved from
+  the room or described as 2–5 colours), `delete_scene`.
 - **Automations** (`hue_automations.py`): `list_automations`, `set_automation_enabled`,
   `create_schedule`, `create_wake_up`, `create_go_to_sleep`, `create_timer`,
   `update_automation`, `delete_automation`.

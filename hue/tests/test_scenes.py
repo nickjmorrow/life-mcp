@@ -108,3 +108,83 @@ def test_delete_scene():
     fake = FakeBridge()
     assert call(fake, "delete_scene", name="relax", room="bedroom") == "Deleted scene 'Relax' from Bedroom"
     assert fake.deletes == [("scene", "s3")]
+
+
+RED, BLUE = {"x": 0.68, "y": 0.31}, {"x": 0.15, "y": 0.06}
+
+
+def test_snapshot_action_keeps_a_gradient():
+    light = {
+        "on": {"on": True},
+        "dimming": {"brightness": 70.0},
+        "color_temperature": {"mirek": None, "mirek_valid": False},
+        "color": {"xy": RED},
+        "gradient": {
+            "points": [{"color": {"xy": RED}}, {"color": {"xy": BLUE}}],
+            "mode": "interpolated_palette",
+            "points_capable": 5,
+            "pixel_count": 24,
+        },
+    }
+    assert snapshot_action(light) == {
+        "on": {"on": True},
+        "dimming": {"brightness": 70.0},
+        "gradient": {"points": [{"color": {"xy": RED}}, {"color": {"xy": BLUE}}], "mode": "interpolated_palette"},
+    }
+
+
+def test_snapshot_action_gradient_light_showing_one_colour():
+    light = {"on": {"on": True}, "color": {"xy": BLUE}, "gradient": {"points": [], "points_capable": 5}}
+    assert snapshot_action(light) == {"on": {"on": True}, "color": {"xy": BLUE}}
+
+
+def test_create_scene_described_gradient():
+    fake = FakeBridge()
+    fake.data["light"][0]["gradient"] = {"points_capable": 5, "points": []}
+    call(
+        fake,
+        "create_scene",
+        name="Embers",
+        room="living room",
+        lights=[{"light": "floor lamp", "brightness": 70, "gradient": ["red", "orange", "#ffd000"]}],
+    )
+    action = fake.posts[0][1]["actions"][0]["action"]
+    assert len(action["gradient"]["points"]) == 3 and "color" not in action
+    assert action["dimming"] == {"brightness": 70.0}
+
+
+def test_scene_gradient_not_capable():
+    with pytest.raises(ToolError, match="Ceiling can't do gradients"):
+        call(
+            FakeBridge(),
+            "create_scene",
+            name="Embers",
+            room="living room",
+            lights=[{"light": "ceiling", "gradient": ["red", "blue"]}],
+        )
+
+
+def test_scene_gradient_too_many_colours():
+    fake = FakeBridge()
+    fake.data["light"][0]["gradient"] = {"points_capable": 5, "points": []}
+    with pytest.raises(ToolError, match="Floor lamp takes 2–5 gradient colours"):
+        call(
+            fake,
+            "create_scene",
+            name="Embers",
+            room="living room",
+            lights=[{"light": "floor lamp", "gradient": ["red"] * 6}],
+        )
+
+
+def test_scene_gradient_with_colour():
+    fake = FakeBridge()
+    fake.data["light"][0]["gradient"] = {"points_capable": 5, "points": []}
+    with pytest.raises(ToolError, match="give a gradient or a single colour"):
+        call(
+            fake,
+            "create_scene",
+            name="Embers",
+            room="living room",
+            lights=[{"light": "floor lamp", "color": "red", "gradient": ["red", "blue"]}],
+        )

@@ -18,6 +18,7 @@ class LightSetting(BaseModel):
     color: str | None = None
     color_temp: str | None = Field(None, description="'warm', 'neutral', 'cool' or kelvin")
     effect: Literal[EFFECTS] | None = None
+    gradient: list[str] | None = Field(None, description="Gradient lights only: 2–5 colours along the light")
 
 
 def _check_name(name: str) -> str:
@@ -34,8 +35,13 @@ def snapshot_action(light: dict) -> dict:
     action: dict = {"on": {"on": True}}
     if "dimming" in light:
         action["dimming"] = {"brightness": light["dimming"]["brightness"]}
+    gradient = light.get("gradient") or {}
     ct = light.get("color_temperature") or {}
-    if ct.get("mirek_valid") and ct.get("mirek"):
+    if gradient.get("points"):  # empty unless the light is showing a gradient
+        action["gradient"] = {"points": [{"color": {"xy": p["color"]["xy"]}} for p in gradient["points"]]}
+        if gradient.get("mode"):
+            action["gradient"]["mode"] = gradient["mode"]
+    elif ct.get("mirek_valid") and ct.get("mirek"):
         action["color_temperature"] = {"mirek": ct["mirek"]}
     elif "color" in light:
         action["color"] = {"xy": light["color"]["xy"]}
@@ -49,9 +55,18 @@ def scene_action(light: dict, s: LightSetting | None) -> dict:
         return {"on": {"on": False}}
     if s.color and s.color_temp:
         raise HueError(f"{name}: give a colour or a colour temperature, not both.")
+    if s.gradient and (s.color or s.color_temp):
+        raise HueError(f"{name}: give a gradient or a single colour, not both.")
     action: dict = {"on": {"on": True}}
     if s.brightness is not None:
         action["dimming"] = {"brightness": float(s.brightness)}
+    if s.gradient:
+        if "gradient" not in light:
+            raise HueError(f"{name} can't do gradients.")
+        most = light["gradient"].get("points_capable", 5)
+        if not 2 <= len(s.gradient) <= most:
+            raise HueError(f"{name} takes 2–{most} gradient colours.")
+        action["gradient"] = {"points": [{"color": {"xy": color_to_xy(c)}} for c in s.gradient]}
     if s.color:
         if "color" not in light:
             raise HueError(f"{name} can't do colour.")
