@@ -19,3 +19,14 @@ The off recipe is `caabcf9c-984b-4a2c-a97a-0ed61a299258`, which the Hue app's "T
 ## Scenes (`POST /clip/v2/resource/scene`)
 
 Both `"effects_v2": {"action": {"effect": "candle"}}` and `"effects": {"effect": "candle"}` are accepted in a scene action and read back unchanged. We use `effects_v2`.
+
+### Gradients in scenes (confirmed 2026-12-05)
+
+Read from Hue's own gallery scenes on a 5-point gradient string light: the scene action carries the gradient beside `on` and `dimming`, with no `color`:
+
+```json
+{"on": {"on": true}, "dimming": {"brightness": 40.0},
+ "gradient": {"points": [{"color": {"xy": {"x": 0.68, "y": 0.31}}}, …5 points…], "mode": "random_pixelated"}}
+```
+
+`mode` is one of the light's `gradient.mode_values` (`interpolated_palette`, `interpolated_palette_mirrored`, `random_pixelated`); the gallery scenes on string lights use `random_pixelated`. `create_scene` / `update_scene` take `gradient` (2 to `points_capable` colours) and `gradient_mode` per light, and `save_current` keeps a light's current gradient points and mode. A scene written in this shape with `PUT /clip/v2/resource/scene/<id>` reads back with the same points and mode.

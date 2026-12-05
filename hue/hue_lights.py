@@ -17,6 +17,7 @@ from hue_common import (
     On,
     bridge,
     capable,
+    gradient_body,
     group_of,
     light_name,
     light_names,
@@ -155,11 +156,8 @@ async def set_light(
         ids_g = capable(home, ids, "gradient")
         if not ids_g:
             raise HueError(f"{label} can't do gradients.")
-        most = min(home.lights[i]["gradient"].get("points_capable", 5) for i in ids_g)
-        if not 2 <= len(gradient) <= most:
-            raise HueError(f"{label} takes 2–{most} gradient colours.")
-        points = [{"color": {"xy": color_to_xy(c)}} for c in gradient]
-        note += await put_lights(home, ids_g, {"gradient": {"points": points}, "on": {"on": True}})
+        body_g = gradient_body(label, [home.lights[i] for i in ids_g], gradient)
+        note += await put_lights(home, ids_g, {"gradient": body_g, "on": {"on": True}})
         parts.append(f"gradient of {len(gradient)} colours")
     if effect:
         ids_e = capable(home, ids, "effect", "no_effect" if effect == "none" else effect)

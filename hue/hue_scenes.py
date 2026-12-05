@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from hue import HueError, clamp_mirek, color_to_xy, match, match_all, normalize, to_mirek
-from hue_common import DESTROY, EFFECTS, WRITE, bridge, group_of, light_name, mcp
+from hue_common import DESTROY, EFFECTS, GRADIENT_MODES, WRITE, bridge, gradient_body, group_of, light_name, mcp
 from typing import Literal
 
 SCENE_EFFECT_KEY = "effects_v2"  # confirmed on the real bridge (docs/bridge-formats.md)
@@ -18,7 +18,16 @@ class LightSetting(BaseModel):
     color: str | None = None
     color_temp: str | None = Field(None, description="'warm', 'neutral', 'cool' or kelvin")
     effect: Literal[EFFECTS] | None = None
-    gradient: list[str] | None = Field(None, description="Gradient lights only: 2–5 colours along the light")
+    gradient: list[str] | None = Field(
+        None,
+        description="Gradient lights only: 2–5 colours along the light (names or hex), instead of one colour",
+    )
+    gradient_mode: Literal[GRADIENT_MODES] | None = Field(
+        None,
+        description="How the gradient is laid out: 'interpolated_palette' (blended along the light, "
+        "the default), 'interpolated_palette_mirrored', or 'random_pixelated' (colours scattered "
+        "pixel by pixel, as Hue's own scenes do on string lights)",
+    )
 
 
 def _check_name(name: str) -> str:
@@ -57,16 +66,11 @@ def scene_action(light: dict, s: LightSetting | None) -> dict:
         raise HueError(f"{name}: give a colour or a colour temperature, not both.")
     if s.gradient and (s.color or s.color_temp):
         raise HueError(f"{name}: give a gradient or a single colour, not both.")
+    if s.gradient_mode and not s.gradient:
+        raise HueError(f"{name}: gradient_mode needs gradient colours.")
     action: dict = {"on": {"on": True}}
     if s.brightness is not None:
         action["dimming"] = {"brightness": float(s.brightness)}
-    if s.gradient:
-        if "gradient" not in light:
-            raise HueError(f"{name} can't do gradients.")
-        most = light["gradient"].get("points_capable", 5)
-        if not 2 <= len(s.gradient) <= most:
-            raise HueError(f"{name} takes 2–{most} gradient colours.")
-        action["gradient"] = {"points": [{"color": {"xy": color_to_xy(c)}} for c in s.gradient]}
     if s.color:
         if "color" not in light:
             raise HueError(f"{name} can't do colour.")
@@ -75,6 +79,8 @@ def scene_action(light: dict, s: LightSetting | None) -> dict:
         if "color_temperature" not in light:
             raise HueError(f"{name} can't change white temperature.")
         action["color_temperature"] = {"mirek": clamp_mirek(to_mirek(s.color_temp), light)}
+    if s.gradient:
+        action["gradient"] = gradient_body(name, [light], s.gradient, s.gradient_mode)
     if s.effect and s.effect != "none":
         action[SCENE_EFFECT_KEY] = (
             {"action": {"effect": s.effect}} if SCENE_EFFECT_KEY == "effects_v2" else {"effect": s.effect}

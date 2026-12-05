@@ -7,6 +7,7 @@ from fastmcp.exceptions import ToolError
 import hue_common
 import hue_mcp
 from fake_bridge import FakeBridge
+from hue import color_to_xy
 from hue_scenes import LightSetting, scene_action, snapshot_action
 
 
@@ -188,3 +189,74 @@ def test_scene_gradient_with_colour():
             room="living room",
             lights=[{"light": "floor lamp", "color": "red", "gradient": ["red", "blue"]}],
         )
+
+
+def _gradient_light(**extra):
+    return {
+        "metadata": {"name": "Strip"},
+        "on": {"on": True},
+        "color": {"xy": {"x": 0.4, "y": 0.4}},
+        "gradient": {
+            "points": [],
+            "points_capable": 5,
+            "mode_values": ["interpolated_palette", "interpolated_palette_mirrored", "random_pixelated"],
+        },
+        **extra,
+    }
+
+
+def test_scene_action_gradient():
+    action = scene_action(
+        _gradient_light(),
+        LightSetting(
+            light="strip", brightness=40, gradient=["red", "#ff8000", "yellow"], gradient_mode="random_pixelated"
+        ),
+    )
+    assert action["dimming"] == {"brightness": 40.0} and "color" not in action
+    assert action["gradient"]["mode"] == "random_pixelated"
+    assert [p["color"]["xy"] for p in action["gradient"]["points"]] == [
+        color_to_xy("red"),
+        color_to_xy("#ff8000"),
+        color_to_xy("yellow"),
+    ]
+
+
+def test_scene_action_gradient_keeps_effect():
+    action = scene_action(_gradient_light(), LightSetting(light="strip", gradient=["red", "blue"], effect="sparkle"))
+    assert "mode" not in action["gradient"] and action["effects_v2"] == {"action": {"effect": "sparkle"}}
+
+
+def test_scene_action_gradient_mode_needs_gradient():
+    with pytest.raises(ToolError, match="gradient_mode needs gradient colours"):
+        scene_action(_gradient_light(), LightSetting(light="strip", color="red", gradient_mode="random_pixelated"))
+
+
+def test_scene_action_gradient_mode_not_supported():
+    light = _gradient_light()
+    light["gradient"]["mode_values"] = ["interpolated_palette"]
+    with pytest.raises(ToolError, match="can't do gradient mode random_pixelated"):
+        scene_action(light, LightSetting(light="strip", gradient=["red", "blue"], gradient_mode="random_pixelated"))
+
+
+def test_update_scene_gradient_on_plain_light_is_refused():
+    fake = FakeBridge()
+    with pytest.raises(ToolError, match="Ceiling can't do gradients"):
+        call(
+            fake,
+            "update_scene",
+            name="read",
+            room="living room",
+            lights=[{"light": "ceiling", "gradient": ["red", "blue"]}],
+        )
+    assert fake.puts == []
+
+
+def test_update_scene_save_current_keeps_gradient():
+    fake = FakeBridge()
+    points = [{"color": {"xy": {"x": 0.6, "y": 0.3}}}, {"color": {"xy": {"x": 0.2, "y": 0.1}}}]
+    lamp = fake.data["light"][0]
+    lamp["color_temperature"]["mirek_valid"] = False
+    lamp["gradient"] = {"points_capable": 5, "points": points, "mode": "interpolated_palette"}
+    call(fake, "update_scene", name="read", room="living room", save_current=True)
+    actions = {a["target"]["rid"]: a["action"] for a in fake.puts[0][2]["actions"]}
+    assert actions["l1"]["gradient"] == {"points": points, "mode": "interpolated_palette"}

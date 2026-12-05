@@ -8,7 +8,7 @@ from collections.abc import Callable
 from fastmcp import FastMCP
 from pydantic import Field
 
-from hue import Bridge, Group, Home, HueError, _candidates, match, match_all
+from hue import Bridge, Group, Home, HueError, _candidates, color_to_xy, match, match_all
 
 LIGHT_GAP_S = 0.1  # the bridge takes about 10 light commands a second
 
@@ -107,6 +107,27 @@ def capable(home: Home, light_ids: list[str], feature: str, value: str | None = 
                 continue
         out.append(light_id)
     return out
+
+
+GRADIENT_MODES = ("interpolated_palette", "interpolated_palette_mirrored", "random_pixelated")
+
+
+def gradient_body(label: str, lights: list[dict], colours: list[str], mode: str | None = None) -> dict:
+    """The CLIP v2 `gradient` object for 2–5 colours, checked against every light in
+    lights (each must support gradients, the number of points and the mode)."""
+    if any("gradient" not in light for light in lights):
+        raise HueError(f"{label} can't do gradients.")
+    most = min(light["gradient"].get("points_capable", 5) for light in lights)
+    if not 2 <= len(colours) <= most:
+        raise HueError(f"{label} takes 2–{most} gradient colours.")
+    body: dict = {"points": [{"color": {"xy": color_to_xy(c)}} for c in colours]}
+    if mode:
+        for light in lights:
+            allowed = light["gradient"].get("mode_values")
+            if allowed is not None and mode not in allowed:
+                raise HueError(f"{label} can't do gradient mode {mode}.")
+        body["mode"] = mode
+    return body
 
 
 def state(resource: dict) -> str:
