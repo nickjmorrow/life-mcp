@@ -405,3 +405,12 @@ def test_earbud_fill_script_reports_a_refusal(fakes, capsys):
     fakes[1].search = refuse
     assert earbud_fill.main(["earbud_fill.py", "x"]) == 1
     assert capsys.readouterr().out == "error: Not signed in to Apple Music yet.\n"
+
+
+def test_earbud_fill_takes_one_copy_of_each_song(fakes):
+    lib, api, _ = fakes
+    _syncs(lib, api)
+    api.catalog["1440333333"] = {**api.catalog["1440111111"], "id": "1440333333", "name": "Windowlicker (Radio Edit)"}
+    out = call("music_earbud_fill", query="x")
+    assert out.startswith("Earbud has 2 songs.") and "first: Windowlicker." in out
+    assert ("library", ["1440333333"], [], []) not in api.calls

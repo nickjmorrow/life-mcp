@@ -723,9 +723,16 @@ async def music_earbud_fill(query: Annotated[str, Field(min_length=1, max_length
 
 async def earbud_fill(query: str) -> str:
     """music_earbud_fill's work, also run by earbud_fill.py (the voice server has no connector)."""
-    found = (await api().search(query, ["songs"], EARBUD_SONGS))["songs"]
-    if not found:
+    hits = (await api().search(query, ["songs"], 25))["songs"]
+    if not hits:
         return f"Nothing on Apple Music for '{query}'."
+    # one copy of each song: a search for a song's name returns its radio edits and remixes too
+    found, seen = [], set()
+    for c in hits:
+        k = _key(c["name"], c.get("artist", ""))
+        if k not in seen and len(found) < EARBUD_SONGS:
+            seen.add(k)
+            found.append(c)
     cat = await _catalog_songs([c["id"] for c in found])
     ids = list(dict.fromkeys(cat["ids"][c["id"]] for c in found if c["id"] in cat["ids"]))
     waiting = f" {len(cat['missing'])} more hasn't reached {HOST} yet." if cat["missing"] else ""
