@@ -1,6 +1,6 @@
 """Fill the playlist 'Earbud' from the command line, for a caller with no connector (the voice server):
 
-  earbud_fill.py "the ting tings"   ->  prints what music_earbud_fill returns
+  earbud_fill.py "an artist or song"   ->  prints what music_earbud_fill returns
 
 Exit 0 with the result on stdout; 1 with "error: ..." when Music or Apple Music refuses; 2 for bad arguments.
 """
