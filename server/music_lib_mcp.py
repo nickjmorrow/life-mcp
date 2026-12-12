@@ -718,6 +718,11 @@ async def music_earbud_fill(query: Annotated[str, Field(min_length=1, max_length
     """For a spoken request from his earbud: put the Apple Music songs that best match the query
     into the playlist 'Earbud', replacing what was there, so his phone can play that playlist.
     It changes no other playlist."""
+    return await earbud_fill(query)
+
+
+async def earbud_fill(query: str) -> str:
+    """music_earbud_fill's work, also run by earbud_fill.py (the voice server has no connector)."""
     found = (await api().search(query, ["songs"], EARBUD_SONGS))["songs"]
     if not found:
         return f"Nothing on Apple Music for '{query}'."

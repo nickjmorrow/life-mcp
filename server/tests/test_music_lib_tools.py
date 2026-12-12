@@ -384,3 +384,24 @@ def test_earbud_fill_not_synced_yet(fakes, monkeypatch):
     out = call("music_earbud_fill", query="x")
     assert out.startswith("Earbud has 1 song.") and "hasn't reached TestMac yet" in out
     assert lib.lists["P9"]["songs"] == ["0000000000000004"]
+
+
+def test_earbud_fill_script(fakes, capsys):
+    import earbud_fill
+
+    lib, api, _ = fakes
+    _syncs(lib, api)
+    assert earbud_fill.main(["earbud_fill.py", "x"]) == 0
+    assert capsys.readouterr().out.startswith("Earbud has 2 songs.")
+    assert earbud_fill.main(["earbud_fill.py"]) == 2 and earbud_fill.main(["earbud_fill.py", "  "]) == 2
+
+
+def test_earbud_fill_script_reports_a_refusal(fakes, capsys):
+    import earbud_fill
+
+    async def refuse(term, types, limit=10):
+        raise ToolError("Not signed in to Apple Music yet.")
+
+    fakes[1].search = refuse
+    assert earbud_fill.main(["earbud_fill.py", "x"]) == 1
+    assert capsys.readouterr().out == "error: Not signed in to Apple Music yet.\n"
