@@ -410,7 +410,8 @@ def test_earbud_fill_script_reports_a_refusal(fakes, capsys):
 def test_earbud_fill_takes_one_copy_of_each_song(fakes):
     lib, api, _ = fakes
     _syncs(lib, api)
-    api.catalog["1440333333"] = {**api.catalog["1440111111"], "id": "1440333333", "name": "Windowlicker (Radio Edit)"}
+    first = api.catalog["1440111111"]
+    api.catalog["1440333333"] = {**first, "id": "1440333333", "name": first["name"] + " (Radio Edit)"}
     out = call("music_earbud_fill", query="x")
-    assert out.startswith("Earbud has 2 songs.") and "first: Windowlicker." in out
+    assert out.startswith("Earbud has 2 songs.") and f"first: {first['name']}." in out
     assert ("library", ["1440333333"], [], []) not in api.calls
