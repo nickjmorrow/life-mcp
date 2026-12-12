@@ -339,3 +339,48 @@ def test_song_already_in_library_is_not_added_again(fakes):
     assert not [c for c in api.calls if c[0] == "library"]
     assert lib.calls[-1] == ("create", "owned", ["0000000000000004"], None)
     assert "added to his library" not in out
+
+
+def test_earbud_fill_makes_the_playlist(fakes):
+    lib, api, _ = fakes
+    _syncs(lib, api)
+    out = call("music_earbud_fill", query="x")
+    made = [c for c in lib.calls if c[0] == "create"]
+    assert len(made) == 1 and made[0][1] == "Earbud" and len(made[0][2]) == 2
+    assert out.startswith("Earbud has 2 songs.") and "artist: " in out and "first: " in out
+
+
+def test_earbud_fill_replaces_what_was_there(fakes):
+    lib, api, _ = fakes
+    _syncs(lib, api)
+    lib.lists["P7"] = {
+        "id": "P7",
+        "name": "Earbud",
+        "smart": False,
+        "kind": "none",
+        "description": "",
+        "songs": ["0000000000000001"],
+    }
+    call("music_earbud_fill", query="x")
+    assert "0000000000000001" not in lib.lists["P7"]["songs"] and len(lib.lists["P7"]["songs"]) == 2
+    assert not [c for c in lib.calls if c[0] == "create"]
+    assert lib.lists["P1"]["songs"] == ["0000000000000003", "0000000000000004"]  # no other playlist is touched
+
+
+def test_earbud_fill_nothing_found(fakes):
+    lib, api, _ = fakes
+
+    async def nothing(term, types, limit=10):
+        return {"songs": []}
+
+    api.search = nothing
+    assert call("music_earbud_fill", query="zzz") == "Nothing on Apple Music for 'zzz'."
+    assert not lib.calls
+
+
+def test_earbud_fill_not_synced_yet(fakes, monkeypatch):
+    monkeypatch.setattr(music_lib_mcp, "SYNC_WAIT_S", 0)
+    lib, _, _ = fakes
+    out = call("music_earbud_fill", query="x")
+    assert out.startswith("Earbud has 1 song.") and "hasn't reached TestMac yet" in out
+    assert lib.lists["P9"]["songs"] == ["0000000000000004"]

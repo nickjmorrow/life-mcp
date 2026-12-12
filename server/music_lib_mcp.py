@@ -709,6 +709,42 @@ async def music_play_catalog(
     )
 
 
+EARBUD_PLAYLIST = "Earbud"  # the one playlist music_earbud_fill may change; his phone plays it by name
+EARBUD_SONGS = 8
+
+
+@mcp.tool(annotations=WRITE)
+async def music_earbud_fill(query: Annotated[str, Field(min_length=1, max_length=200)]) -> str:
+    """For a spoken request from his earbud: put the Apple Music songs that best match the query
+    into the playlist 'Earbud', replacing what was there, so his phone can play that playlist.
+    It changes no other playlist."""
+    found = (await api().search(query, ["songs"], EARBUD_SONGS))["songs"]
+    if not found:
+        return f"Nothing on Apple Music for '{query}'."
+    cat = await _catalog_songs([c["id"] for c in found])
+    ids = list(dict.fromkeys(cat["ids"][c["id"]] for c in found if c["id"] in cat["ids"]))
+    waiting = f" {len(cat['missing'])} more hasn't reached {HOST} yet." if cat["missing"] else ""
+    if not ids:
+        return f"Added to his library, but it hasn't reached {HOST} yet; ask again in a minute."
+    mine = [p for p in await lib().playlists() if p["name"] == EARBUD_PLAYLIST and not p["smart"]]
+    if not mine:
+        await lib().create(EARBUD_PLAYLIST, ids, "Filled by the earbud assistant.")
+    else:
+        old = await lib().playlist_songs(mine[0]["id"])
+        gone = [s["id"] for s in old if s["id"] not in ids]
+        if gone:
+            backup(mine[0], old, "earbud")
+            await lib().remove(mine[0]["id"], gone)
+        new = [i for i in ids if i not in {s["id"] for s in old}]
+        if new:
+            await lib().add(mine[0]["id"], new)
+    first = next(c for c in found if c["id"] in cat["ids"])
+    return (
+        f"Earbud has {len(ids)} song{'s' * (len(ids) != 1)}. "
+        f"artist: {first.get('artist', '')}; first: {first['name']}.{waiting}"
+    )
+
+
 @mcp.tool(annotations=READ)
 async def music_status() -> str:
     """Whether the Apple Music API is set up and signed in, and the library's size."""
